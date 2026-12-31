@@ -1,0 +1,63 @@
+minimum_pre_commit_version: '4.0.0'
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: '^gen/'
+      - id: end-of-file-fixer
+        exclude: '^gen/'
+      - id: check-yaml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+
+  - repo: local
+    hooks:
+      - id: lint
+        name: Go format, vet, core boundary, and proto lint
+        entry: bash hack/lint.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit, manual]
+
+      - id: test
+        name: Go race tests and external consumer checks
+        entry: bash hack/test.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push, manual]
+
+      - id: consumers
+        name: External builds, executable examples, the orders service and documentation
+        entry: bash hack/check-minimal-consumer.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [manual]
+
+      - id: check-generated
+        name: Compare generated bindings with clean Buf output
+        entry: bash hack/check-generated.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [manual]
+
+      - id: integration
+        name: Run release tests against disposable services without skips
+        entry: bash hack/test.sh integration
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [manual]
+
+      - id: integration-docker
+        name: Provision disposable Docker services and run release tests
+        entry: bash hack/integration-docker.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [manual]

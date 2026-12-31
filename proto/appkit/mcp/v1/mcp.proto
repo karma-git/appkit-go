@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package appkit.mcp.v1;
+
+import "google/protobuf/descriptor.proto";
+
+option go_package = "github.com/karma-git/appkit-go/gen/appkit/mcp/v1;mcpv1";
+
+// Opt-in MCP tool exposure options for an individual RPC method.
+// Methods without this annotation (or with enabled = false) are never exposed on /mcp.
+message ToolOptions {
+  bool enabled = 1;
+  string name = 2;
+  string description = 3;
+  bool read_only = 4;
+  repeated string scopes = 5;
+}
+
+extend google.protobuf.MethodOptions {
+  ToolOptions tool = 51101;
+}

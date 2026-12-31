@@ -1,0 +1,51 @@
+version: '3'
+
+tasks:
+  lint:
+    desc: Run repository lint checks via pre-commit
+    cmds:
+      - pre-commit run lint --all-files
+
+  test:
+    desc: Run race tests and external consumer checks via pre-commit
+    cmds:
+      - pre-commit run test --hook-stage manual --all-files
+
+  build:
+    desc: Build all Go packages and protoc plugin binaries
+    cmds:
+      - go build ./...
+
+  verify:
+    desc: Run default hooks, generated drift check, tests and build
+    cmds:
+      - pre-commit run --all-files
+      - task: check-generated
+      - task: test
+      - task: build
+
+  generate:
+    desc: Lint Protobuf contracts and regenerate Go bindings under gen/
+    cmds:
+      - buf lint
+      - buf generate
+
+  consumers:
+    desc: Check external consumers, examples, the orders service and documentation
+    cmds:
+      - pre-commit run consumers --hook-stage manual --all-files
+
+  check-generated:
+    desc: Check Protobuf drift with Buf without updating gen/
+    cmds:
+      - pre-commit run check-generated --hook-stage manual --all-files
+
+  integration:
+    desc: Run the race suite against configured disposable services
+    cmds:
+      - pre-commit run integration --hook-stage manual --all-files --verbose
+
+  integration-docker:
+    desc: Run the integration gate with fresh local Docker services
+    cmds:
+      - pre-commit run integration-docker --hook-stage manual --all-files --verbose
