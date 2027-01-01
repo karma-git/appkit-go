@@ -57,7 +57,7 @@ bash hack/check-helm-consumers.sh "$tmp/builds"
 (
   cd "$tmp/builds/$profile"
   go version -m smoke
-  printf 'FROM scratch\nCOPY smoke /smoke\nENTRYPOINT ["/smoke"]\n' >Dockerfile
+  printf 'FROM scratch\nCOPY --chmod=0555 smoke /smoke\nENTRYPOINT ["/smoke"]\n' >Dockerfile
   docker build --network=none -t "appkit-smoke:$name" .
 )
 k3d cluster create "$name" --image rancher/k3s:v1.35.5-k3s1 \
