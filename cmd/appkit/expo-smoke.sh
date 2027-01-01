@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Run from the repository root with the independent starter commit available.
+# Run from the repository root with the merged starter commit available.
 set -euo pipefail
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 go build -o "$tmp/appkit" ./cmd/appkit
-git archive acbe6dd183b62a8345c6d2a228f2a689a999cb33 templates/expo | tar -xf - -C "$tmp"
+git archive 2635d7c99b72d20101323f8d6ec54f49d6f2eb07 templates/expo | tar -xf - -C "$tmp"
 cd "$tmp"
 test "$(find templates/expo -type f | wc -l)" -eq 17
 for scenario in clean credentials account native shots route combined; do

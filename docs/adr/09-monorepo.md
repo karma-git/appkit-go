@@ -25,13 +25,15 @@ components and shared configuration. Extract a shared library only after
 multiple applications demonstrate the same need.
 
 - **go-service** starts a loopback health endpoint with standard Go packages.
+  Reject reserved Go module names before creating the project.
   Core and config stay standard-library only. Services opt into adapters.
 - **rust-desktop** tests screen rendering headlessly. A GUI is optional.
 - **[Expo](https://github.com/karma-git/appkit-go/issues/4)** supplies its own
   standalone npm source tree and lockfile at `templates/expo/`. Copy reviewed
   public sources without demo or workspace dependencies. Limit the pilot to
   the reviewed root files, docs/README.md and simple flat TSX routes. Exclude
-  credentials and local outputs. Reject unknown layouts for review. Node and Rust are
+  credentials and local outputs. Reject unknown layouts and ambiguous screen
+  names explicitly to avoid leaving imports without their TSX files. Node and Rust are
   unnecessary for Go builds.
 
 ### Ownership and upgrade
@@ -98,8 +100,8 @@ moving. A future opt-in GitHub Action could use the same local
   Check fresh Go and Rust builds, preserved screen and task bytes, identical
   patch application, empty second patch and reverse application. CLI tests
   cover drift, stale plans, confirmation and the synthetic Expo copy.
-  The independent [Expo starter](https://github.com/karma-git/appkit-go/pull/8)
-  at `acbe6dd` copied byte-for-byte (17 files). The optional
+  The merged [Expo starter](../../templates/expo/docs/README.md)
+  at `2635d7c` copied byte-for-byte (17 files). The optional
   [archive check](../../cmd/appkit/expo-smoke.sh) also verifies used starter
   copies and preservation of imported routes. Expo installation, web tests,
   launch, native devices and Telegram remain unverified by this pilot.

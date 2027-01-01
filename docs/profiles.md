@@ -4,7 +4,9 @@ See [AppKit-09 — Repository layout and managed upgrades](adr/09-monorepo.md) f
 
 Build from the checkout with `go build -o /tmp/appkit ./cmd/appkit` and put the
 binary on PATH. Use a clean parent directory and a lowercase slug. Each
-destination must be new. A failed copy removes its new directory.
+destination must be new. Go services reject reserved module elements
+`aux`, `con`, `prn`, `nul`, `com1` through `com9` and `lpt1` through `lpt9`
+before creating a directory. A failed copy removes its new directory.
 
 ```sh
 appkit new api --profile go-service
@@ -84,7 +86,9 @@ package.json, package-lock.json and public app sources and assets. No parent
 workspace references, demo, private assets, credentials, links or substitutions.
 The [copy filter](../cmd/appkit/internal/pilot/create.go) permits reviewed root
 files, docs/README.md and flat app/*.tsx screens with simple names such as
-`reset-password.tsx`. Public root metadata includes NOTICE, .gitignore and
+`reset-password.tsx`. Ambiguous TSX names such as `service_account.tsx`,
+`credential-help.tsx` and `service-account-settings.tsx` fail with the path
+and leave no new destination. Rename the screen and update its imports first. Public root metadata includes NOTICE, .gitignore and
 .nvmrc. Hidden local state, credentials, service accounts, dependencies, caches,
 demo, private directories, native exports and shots are excluded. Symlinks in
 traversed paths and unknown non-excluded paths fail creation. Review new
@@ -92,8 +96,8 @@ layouts before extending the list. The CLI neither resolves imports nor detects
 secrets embedded in public files. Only use a reviewed, self-contained tree.
 
 `go test ./cmd/appkit/... -run TestExpo` uses synthetic inputs. With the
-independent [starter](https://github.com/karma-git/appkit-go/pull/8) commit
-`acbe6dd183b62a8345c6d2a228f2a689a999cb33` available locally, run
+merged [starter](../templates/expo/docs/README.md) commit
+`2635d7c99b72d20101323f8d6ec54f49d6f2eb07` available locally, run
 `bash cmd/appkit/expo-smoke.sh`. This optional check uses a temporary Git
 archive. All 17 files, including progress.mjs, copied byte-for-byte. The
 script also compares used trees with synthetic credentials, native output,

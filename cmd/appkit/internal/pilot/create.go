@@ -11,7 +11,13 @@ import (
 
 var validName = regexp.MustCompile("^[a-z][a-z0-9-]{0,62}$")
 
+// Go rejects these module path elements on every host.
+var reservedGoName = regexp.MustCompile(`^(aux|con|prn|nul|com[1-9]|lpt[1-9])$`)
+
 func create(dir, name string) error {
+	if name == "go-service" && reservedGoName.MatchString(dir) {
+		return fmt.Errorf("reserved Go module path element %q", dir)
+	}
 	if !validName.MatchString(dir) {
 		return fmt.Errorf("expected a lowercase project slug")
 	}
@@ -122,6 +128,10 @@ func copyExpo(dir string) error {
 			return fmt.Errorf("unsafe template entry %s", path)
 		}
 		if !publicFile(rel, d.IsDir()) {
+			// A screen may be imported even when its name resembles a credential.
+			if !d.IsDir() && strings.EqualFold(filepath.Ext(rel), ".tsx") {
+				return fmt.Errorf("unsupported or ambiguous Expo screen %q", rel)
+			}
 			if !excluded(d.Name(), d.IsDir()) {
 				return fmt.Errorf("unsupported Expo template path %q", rel)
 			}

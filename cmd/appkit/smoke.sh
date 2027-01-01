@@ -42,3 +42,7 @@ for profile in go-service rust-desktop; do
     appkit doctor | grep 'v1 -> v2'
   )
 done
+for slug in auxiliary console com0 com10 lpt0 lpt10; do
+  appkit new "$slug" --profile go-service
+  (cd "$slug" && git init -q && go build ./...)
+done

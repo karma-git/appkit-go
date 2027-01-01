@@ -158,3 +158,58 @@ func TestExpoBoundary(t *testing.T) {
 	run(t, false, "new mobile --profile expo")
 	check(t, "mobile/keep", "local")
 }
+
+func TestExpoScreenCollisions(t *testing.T) {
+	t.Chdir(t.TempDir())
+	for _, file := range []string{"package.json", "package-lock.json", "service_account.json", "credentials/production.json"} {
+		put(t, expoRoot+"/"+file, "{}")
+	}
+	const cmd = "new mobile --profile expo"
+	const source = "export default function Info() { return null; }"
+	var imports string
+	safe := []string{"reset-password", "credentialing", "service_accounts", "service-accounting"}
+	for _, name := range safe {
+		imports += "import \"./" + name + "\";\n"
+		put(t, expoRoot+"/app/"+name+".tsx", source)
+	}
+	for _, name := range []string{"service_account", "credential-help", "service-account-settings", "credentials", "Service_Account", "credential.help"} {
+		path := "app/" + name + ".tsx"
+		put(t, expoRoot+"/"+path, source)
+		put(t, expoRoot+"/app/index.tsx", "import \"./"+name+"\";\n"+imports)
+		err := Run(strings.Fields(cmd), &bytes.Buffer{})
+		if err == nil || !strings.Contains(err.Error(), path) {
+			t.Fatalf("expected refusal naming %s, got %v", path, err)
+		}
+		absent(t, "mobile")
+		if err := os.Remove(expoRoot + "/" + path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(t, expoRoot+"/app/index.tsx", imports)
+	run(t, true, cmd)
+	check(t, "mobile/app/index.tsx", imports)
+	for _, name := range safe {
+		check(t, "mobile/app/"+name+".tsx", source)
+	}
+	absent(t, "mobile/service_account.json")
+	absent(t, "mobile/credentials")
+}
+
+func TestGoModuleNames(t *testing.T) {
+	t.Chdir(t.TempDir())
+	reserved := []string{"aux", "con", "prn", "nul"}
+	for _, digit := range "123456789" {
+		reserved = append(reserved, "com"+string(digit), "lpt"+string(digit))
+	}
+	for _, name := range reserved {
+		run(t, false, "new "+name+" --profile go-service")
+		absent(t, name)
+	}
+	put(t, "aux/keep", "local")
+	run(t, false, "new aux --profile go-service")
+	check(t, "aux/keep", "local")
+	for _, name := range []string{"auxiliary", "console", "printer", "null", "com0", "com10", "lpt0", "lpt10", "com1-api"} {
+		run(t, true, "new "+name+" --profile go-service")
+		check(t, name+"/go.mod", "module example.com/"+name+"\n\ngo 1.26.0\n")
+	}
+}
