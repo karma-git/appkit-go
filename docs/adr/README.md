@@ -4,6 +4,8 @@
 
 These decisions explain how AppKit separates the application lifecycle from optional dependencies. See [package maturity](../maturity.md) for the checks that exercise each decision.
 
+[AppKit-09 — Repository layout and managed upgrades](09-monorepo.md)
+
 1. [AppKit-01 — Independent SDK](01-sdk.md)
 2. [AppKit-02 — One module and version](02-module.md)
 3. [AppKit-03 — Critical by default](03-lifecycle.md)

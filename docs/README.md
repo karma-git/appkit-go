@@ -25,3 +25,4 @@ Start with the [runnable core example](../README.md#quick-start-minimal-core) an
 - [Architecture decisions](adr/README.md)
 - [Package maturity and release checks](maturity.md)
 - [Core, HTTP and Redis consumer checks](minimal-consumer.md)
+- [Profile CLI and rollback](profiles.md)
