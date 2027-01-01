@@ -79,6 +79,8 @@ To use a local checkout, replace the `go get` step with `go mod edit -replace gi
 
 ## Documentation
 
+Deploy a service with the [optional Helm app chart](charts/app/README.md). See [SDK compatibility, upgrade and rollback](docs/helm-app.md) before changing an existing pin.
+
 Start with the [documentation index](docs/README.md), [configuration reference](docs/configuration.md) and [listener access rules](docs/architecture.md#exposure-matrix). For event-driven services, review [Kafka delivery and outbox recovery](docs/delivery.md).
 
 ## Development
@@ -93,6 +95,7 @@ task consumers           # Run external examples and documentation checks
 task check-generated     # Compare generated bindings with fresh Buf output
 task verify              # Run default hooks, generated checks, tests and build
 task generate            # Regenerate Protobuf bindings under gen/
+task helm-app            # Check the chart, package and both consumer builds (see docs)
 ```
 
 For the separate [integration suite](docs/maturity.md#disposable-services), run `task integration-docker` with local Docker or `task integration` with explicitly configured disposable services.
@@ -100,3 +103,4 @@ For the separate [integration suite](docs/maturity.md#disposable-services), run 
 ## License
 
 AppKit is available under the [MIT License](LICENSE). Copyright (c) 2026 Andrew Horbach.
+The [Helm app chart](charts/app/) retains its [Apache 2.0 license](charts/app/LICENSE).

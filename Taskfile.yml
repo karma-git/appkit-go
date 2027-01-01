@@ -1,6 +1,12 @@
 version: '3'
 
 tasks:
+  helm-app:
+    desc: Check the app chart and build its isolated consumer modules
+    cmds:
+      - pre-commit run helm-app --hook-stage manual --all-files --verbose
+      - pre-commit run helm-consumers --hook-stage manual --all-files --verbose
+
   lint:
     desc: Run repository lint checks via pre-commit
     cmds:

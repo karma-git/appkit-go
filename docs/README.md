@@ -11,6 +11,12 @@ Start with the [runnable core example](../README.md#quick-start-minimal-core) an
 - [Kafka acknowledgements and Outbox recovery](delivery.md)
 - [Orders service example and PostgreSQL schema upgrade](orders.md)
 
+## Deploying with Helm
+
+- [App chart values, listeners and migration hooks](../charts/app/README.md)
+- [Version compatibility, migration, rollback and OCI release gates](helm-app.md)
+- [Chart tests and disposable cluster fixture](developers/helm-app.md)
+
 ## Maintaining the SDK
 
 - [Architecture decisions](adr/README.md)
