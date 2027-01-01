@@ -133,3 +133,28 @@ func TestExpoExportBeforeBrowserTests(t *testing.T) {
 		}
 	}
 }
+
+func TestExpoBoundary(t *testing.T) {
+	t.Chdir(t.TempDir())
+	for _, name := range []string{"package.json", "package-lock.json", "progress.mjs", "app/reset-password.tsx"} {
+		put(t, expoRoot+"/"+name, name)
+	}
+	put(t, expoRoot+"/app/index.tsx", `import "./reset-password"`)
+	for _, name := range []string{"credentials/production.json", "service_account.json", "app/credentials/production.json", "app/service-account.json", "native/metadata.json", "shots/home.png"} {
+		put(t, expoRoot+"/"+name, "{}")
+		run(t, true, "new mobile --profile expo")
+		absent(t, "mobile/"+name)
+		check(t, "mobile/app/index.tsx", `import "./reset-password"`)
+		check(t, "mobile/app/reset-password.tsx", "app/reset-password.tsx")
+		check(t, "mobile/progress.mjs", "progress.mjs")
+		if err := os.RemoveAll("mobile"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(t, expoRoot+"/app/unknown.ts", "export default 1")
+	run(t, false, "new mobile --profile expo")
+	absent(t, "mobile")
+	put(t, "mobile/keep", "local")
+	run(t, false, "new mobile --profile expo")
+	check(t, "mobile/keep", "local")
+}

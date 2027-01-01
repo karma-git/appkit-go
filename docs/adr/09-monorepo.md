@@ -29,7 +29,9 @@ multiple applications demonstrate the same need.
 - **rust-desktop** tests screen rendering headlessly. A GUI is optional.
 - **[Expo](https://github.com/karma-git/appkit-go/issues/4)** supplies its own
   standalone npm source tree and lockfile at `templates/expo/`. Copy reviewed
-  public sources without demo or workspace dependencies. Node and Rust are
+  public sources without demo or workspace dependencies. Limit the pilot to
+  the reviewed root files, docs/README.md and simple flat TSX routes. Exclude
+  credentials and local outputs. Reject unknown layouts for review. Node and Rust are
   unnecessary for Go builds.
 
 ### Ownership and upgrade
@@ -48,7 +50,8 @@ when manually wiring the script into a separate task.
 For an exact v1 script the safe change adds lint before tests at v2. Plan
 prints a digest of the expected and proposed bytes. Apply recomputes it,
 rechecks the source and replaces the file by rename in an idle checkout.
-An edited script, unsupported version, unsafe link or stale digest blocks
+Unix rejects hard-linked aliases. Elsewhere verify single ownership manually.
+An edited script, unsupported version, symbolic link or stale digest blocks
 the write. Run the new script, verify task wiring and explicitly confirm.
 An empty patch means no script upgrade remains. Doctor still reports pending
 manual work until the user records confirmation.
@@ -96,7 +99,9 @@ moving. A future opt-in GitHub Action could use the same local
   patch application, empty second patch and reverse application. CLI tests
   cover drift, stale plans, confirmation and the synthetic Expo copy.
   The independent [Expo starter](https://github.com/karma-git/appkit-go/pull/8)
-  at `165fe4e` copied byte-for-byte (16 files). Expo installation, web tests,
+  at `acbe6dd` copied byte-for-byte (17 files). The optional
+  [archive check](../../cmd/appkit/expo-smoke.sh) also verifies used starter
+  copies and preservation of imported routes. Expo installation, web tests,
   launch, native devices and Telegram remain unverified by this pilot.
 - Before confirmation reverse the saved patch with `git apply -R ../checks.patch`.
   Afterwards revert the dedicated upgrade commit and manual wiring. Pin prior

@@ -70,8 +70,8 @@ func readRule() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("unsafe checks file or permissions")
+	if !info.Mode().IsRegular() || !singleLink(info) {
+		return "", fmt.Errorf("unsafe checks file or hard link")
 	}
 	b, err := os.ReadFile(rule)
 	return string(b), err

@@ -40,6 +40,7 @@ func starter(dir, name string) map[string]string {
 	p := profiles[name]
 	files := map[string]string{"Taskfile.yml": fmt.Sprintf("version: '3'\ntasks:\n  lint:\n    cmds: ['%s']\n  test:\n    cmds: ['%s']\n  build:\n    cmds: ['%s']\n", p.lint, p.test, p.build)}
 	if name == "rust-desktop" {
+		files[".gitignore"] = "/target/\n"
 		files["Cargo.toml"] = fmt.Sprintf("[package]\nname = %q\nedition = \"2024\"\n\n[[bin]]\nname = \"desktop\"\npath = \"main.rs\"\n", dir)
 		files["main.rs"] = `mod screen;
 
@@ -58,6 +59,7 @@ fn renders_title() {
 `
 		return files
 	}
+	files[".gitignore"] = "/" + dir + "\n/" + dir + ".exe\n"
 	files["go.mod"] = "module example.com/" + dir + "\n\ngo 1.26.0\n"
 	files["main.go"] = `package main
 
@@ -111,27 +113,32 @@ func copyExpo(dir string) error {
 		if d.Type()&os.ModeSymlink != 0 {
 			return fmt.Errorf("unsafe template link %s", path)
 		}
-		base := strings.ToLower(d.Name())
-		if d.IsDir() {
-			switch base {
-			case "node_modules", "dist", "target", "build", "coverage", "demo", "examples", "private", "android", "ios", "web-build", "out", "vendor", "__pycache__":
-				return filepath.SkipDir
-			}
-			if strings.HasPrefix(base, ".") || strings.Contains(base, "cache") {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !d.Type().IsRegular() {
-			return fmt.Errorf("unsafe template entry %s", path)
-		}
-		publicRootFile := filepath.Dir(path) == expoRoot && (d.Name() == "NOTICE" || d.Name() == ".nvmrc")
-		if !publicRootFile && !publicFile(base) {
-			return nil
-		}
 		rel, err := filepath.Rel(expoRoot, path)
 		if err != nil {
 			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if !d.IsDir() && !d.Type().IsRegular() {
+			return fmt.Errorf("unsafe template entry %s", path)
+		}
+		if !publicFile(rel, d.IsDir()) {
+			if !excluded(d.Name(), d.IsDir()) {
+				return fmt.Errorf("unsupported Expo template path %q", rel)
+			}
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.IsDir() {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		if !singleLink(info) {
+			return fmt.Errorf("unsafe template hard link %s", path)
 		}
 		dest := filepath.Join(dir, rel)
 		if err := os.MkdirAll(filepath.Dir(dest), 0755); err != nil {
@@ -154,22 +161,36 @@ func copyExpo(dir string) error {
 	return nil
 }
 
-func publicFile(base string) bool {
+// Allow only reviewed starter paths and flat application screens.
+// Unknown inputs fail the copy so newly required modules cannot disappear silently.
+func publicFile(rel string, dir bool) bool {
+	if dir {
+		return rel == "app" || rel == "docs"
+	}
+	switch rel {
+	case ".gitignore", ".nvmrc", "NOTICE", "app.json", "browser.test.mjs",
+		"docs/README.md", "eslint.config.js", "global.css", "metro.config.js",
+		"package-lock.json", "package.json", "progress.mjs", "tsconfig.json",
+		"ui.tsx", "uniwind-types.d.ts":
+		return true
+	}
+	return screen.MatchString(rel) && !sensitive.MatchString(filepath.Base(rel))
+}
+
+var screen = regexp.MustCompile(`^app/[A-Za-z0-9_+-][A-Za-z0-9_+-]*[.]tsx$`)
+var sensitive = regexp.MustCompile(`(?i)^(credentials?|service[-_]?account)([._-]|$)`)
+
+func excluded(name string, dir bool) bool {
+	base := strings.ToLower(name)
+	if strings.HasPrefix(base, ".") || sensitive.MatchString(base) {
+		return true
+	}
+	if !dir {
+		return filepath.Ext(base) == ".pem"
+	}
 	switch base {
-	case ".gitignore", ".prettierrc", ".editorconfig", ".env.example", "license":
+	case "node_modules", "dist", "target", "build", "coverage", "demo", "examples", "private", "android", "ios", "web-build", "out", "vendor", "__pycache__", "native", "shots":
 		return true
 	}
-	if strings.HasPrefix(base, ".") {
-		return false
-	}
-	for _, word := range []string{"secret", "private", "credential", "token", "auth.json", "serviceaccount", "service-account", "signing", "password", "key.json", "google-services", "googleservice-info", "keystore", "local."} {
-		if strings.Contains(base, word) {
-			return false
-		}
-	}
-	switch filepath.Ext(base) {
-	case ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".json", ".css", ".md", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ttf", ".otf", ".ico", ".gif", ".yaml", ".yml", ".sh":
-		return true
-	}
-	return false
+	return strings.Contains(base, "cache")
 }

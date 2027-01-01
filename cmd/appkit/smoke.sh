@@ -16,6 +16,11 @@ for profile in go-service rust-desktop; do
     task test
     task build
     if [[ $profile == rust-desktop ]]; then
+      git check-ignore -q target/debug/desktop
+    else
+      git check-ignore -q "$profile"
+    fi
+    if [[ $profile == rust-desktop ]]; then
       echo '// Local screen' >> screen.rs
       cp screen.rs ../original.rs
     fi

@@ -16,6 +16,7 @@ task build
 cargo run --offline
 ```
 
+Generated ignore rules cover the project-named Go binary and Rust target directory.
 Go serves GET /health on loopback port 8080 with `go run .`. Rust renders
 a screen title in a headless shell. Add a GUI separately. Neither starter
 requires a service, SDK, chart or Node. Task is optional, see Taskfile.yml
@@ -60,6 +61,9 @@ screens, package manifests or other fields. Adoption creates v1 (tests).
 The plan adds lint before tests. Apply validates a digest of both script
 versions and checks the source again before atomic replacement. Use a trusted,
 quiescent local checkout with regular files, hard-link and rename support.
+Keep the managed script and template files free of hard-linked aliases.
+Unix builds reject multiple links. Other platforms require manual verification
+because replacement would leave aliases pointing to stale content.
 Do not run concurrent writers. A conflict or unsupported version exits 1.
 Review local edits manually and move custom checks elsewhere before retrying.
 
@@ -78,19 +82,25 @@ Run `appkit new mobile --profile expo` in a directory containing
 `templates/expo/`. Supply a reviewed, self-contained npm project including
 package.json, package-lock.json and public app sources and assets. No parent
 workspace references, demo, private assets, credentials, links or substitutions.
-The copy filter accepts common source, config, image and font formats (see
-[publicFile](../cmd/appkit/internal/pilot/create.go)), excludes local env files,
-dependencies, VCS state, caches and builds, and rejects links in copied trees.
-It cannot detect secrets embedded in public files. Review input before use.
+The [copy filter](../cmd/appkit/internal/pilot/create.go) permits reviewed root
+files, docs/README.md and flat app/*.tsx screens with simple names such as
+`reset-password.tsx`. Public root metadata includes NOTICE, .gitignore and
+.nvmrc. Hidden local state, credentials, service accounts, dependencies, caches,
+demo, private directories, native exports and shots are excluded. Symlinks in
+traversed paths and unknown non-excluded paths fail creation. Review new
+layouts before extending the list. The CLI neither resolves imports nor detects
+secrets embedded in public files. Only use a reviewed, self-contained tree.
 
-`go test ./cmd/appkit/... -run TestExpoFixture` checks only a synthetic tree.
-The independent [starter](https://github.com/karma-git/appkit-go/pull/8) at
-`165fe4e` copied all 16 tracked files byte-for-byte, including the root
-`NOTICE` for adapted UI and `.nvmrc` for Node selection.
+`go test ./cmd/appkit/... -run TestExpo` uses synthetic inputs. With the
+independent [starter](https://github.com/karma-git/appkit-go/pull/8) commit
+`acbe6dd183b62a8345c6d2a228f2a689a999cb33` available locally, run
+`bash cmd/appkit/expo-smoke.sh`. This optional check uses a temporary Git
+archive. All 17 files, including progress.mjs, copied byte-for-byte. The
+script also compares used trees with synthetic credentials, native output,
+screenshots and an imported reset-password route separately and together.
 
-To repeat, extract `git archive 165fe4e templates/expo` into a temporary
-parent where that revision is available, generate mobile there and compare
-with `diff -r templates/expo mobile`. Move mobile away from the source tree.
+For launch checks, generate mobile from a clean archive and move it outside
+the checkout before running any npm commands.
 Review scripts before adoption. For separate runtime verification use Node
 24.18.0, npm 11.16.0 and local Chrome in the generated project.
 
