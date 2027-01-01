@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"regexp"
 	"sort"
@@ -85,3 +86,13 @@ func (Identity) Format(s fmt.State, _ rune) { _, _ = s.Write([]byte("[redacted]"
 func (Update) Format(s fmt.State, _ rune)   { _, _ = s.Write([]byte("[redacted]")) }
 func (Message) Format(s fmt.State, _ rune)  { _, _ = s.Write([]byte("[redacted]")) }
 func (api) Format(s fmt.State, _ rune)      { _, _ = s.Write([]byte("[redacted]")) }
+
+func (Credentials) LogValue() slog.Value { return slog.StringValue("[redacted]") }
+
+func (Identity) LogValue() slog.Value { return slog.StringValue("[redacted]") }
+
+func (Update) LogValue() slog.Value { return slog.StringValue("[redacted]") }
+
+func (Message) LogValue() slog.Value { return slog.StringValue("[redacted]") }
+
+func (api) LogValue() slog.Value { return slog.StringValue("[redacted]") }

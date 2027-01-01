@@ -35,7 +35,12 @@ func (r *Receiver) Start(ctx context.Context) error {
 	}
 	ctx, r.cancel = context.WithCancel(ctx)
 	r.state.Start()
-	r.state.Go(func() error { return r.poller.Run(ctx, r.handle) })
+	r.state.Go(func() error {
+		if err := r.poller.Run(ctx, r.handle); err != nil {
+			return &receiverError{err}
+		}
+		return nil
+	})
 	return nil
 }
 
@@ -54,3 +59,10 @@ func (r *Receiver) Stop(ctx context.Context) error {
 		return ctx.Err()
 	}
 }
+
+// App.Run logs terminal errors automatically. Expose causes only through
+// explicit inspection, never through the displayed error string.
+type receiverError struct{ cause error }
+
+func (*receiverError) Error() string   { return "telegram: receiver failed" }
+func (e *receiverError) Unwrap() error { return e.cause }

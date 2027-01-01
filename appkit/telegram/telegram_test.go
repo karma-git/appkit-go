@@ -181,6 +181,7 @@ func TestGreekDrill(t *testing.T) {
 		login("telegram", signed(42, now-500), 401)
 		login("telegram", raw+"&x=y", 401)
 		login("telegram", signed(44, now), 403)
+		login("telegram", signed(44, now), 401)
 		answers("GET", mini, "", 200, empty)
 		answers("POST", mini, first, 200, one)
 		web, mobile, other := login("browser", "", 200), login("mobile", "", 200), login("telegram", signed(43, now), 200)

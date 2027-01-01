@@ -84,8 +84,14 @@ func (a api) call(ctx context.Context, method string, input, output any) error {
 	}
 	const limit = 2 << 20
 	data, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
-	if err != nil || len(data) > limit {
+	if len(data) > limit {
 		return ErrRequest
+	}
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return errTransient
 	}
 	decode := json.Unmarshal(data, &envelope)
 	if res.StatusCode == 429 || envelope.Code == 429 {
@@ -126,11 +132,19 @@ func (p *Poller) Run(ctx context.Context, handle func(context.Context, Update) e
 		return errors.New("telegram: already polling")
 	}
 	defer p.running.Store(false)
-	var offset int64
+	// Keep acknowledgement separate from local duplicate suppression.
+	// Telegram retains updates for at most a day. Age from request start
+	// so handler latency and retry waits cannot extend the old sequence.
+	var offset, next int64
+	var expires time.Time
 	retries := 0
 	for {
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		started := time.Now()
+		if !started.Before(expires) {
+			offset, next = 0, 0
 		}
 		var batch []Update
 		err := p.call(ctx, "getUpdates", map[string]any{"offset": offset, "timeout": 25, "limit": 20, "allowed_updates": []string{"message"}}, &batch)
@@ -157,17 +171,22 @@ func (p *Poller) Run(ctx context.Context, handle func(context.Context, Update) e
 			continue
 		}
 		retries = 0
+		// A successful empty poll already confirmed the previous batch.
+		offset = 0
 		for _, u := range batch {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			if u.ID < offset {
+			if u.ID < next {
+				offset = next
 				continue
 			}
 			if err := handle(ctx, u); err != nil {
 				return err
 			}
-			offset = u.ID + 1
+			next = u.ID + 1
+			offset = next
+			expires = started.Add(24 * time.Hour)
 		}
 	}
 }

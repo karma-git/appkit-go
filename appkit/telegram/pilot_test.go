@@ -98,11 +98,11 @@ func (p *pilot) route(w http.ResponseWriter, r *http.Request) (int, any) {
 			if err != nil || p.used[identity.ReplayKey] {
 				return 401, nil
 			}
+			p.used[identity.ReplayKey] = true
 			account = p.links[identity.UserID]
 			if account == "" {
 				return 403, nil
 			}
-			p.used[identity.ReplayKey] = true
 		default:
 			return 401, nil
 		}
