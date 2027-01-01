@@ -1,5 +1,7 @@
 # Profile CLI pilot
 
+See [AppKit-09 — Repository layout and managed upgrades](adr/09-monorepo.md) for the pilot decision.
+
 Build from the checkout with `go build -o /tmp/appkit ./cmd/appkit` and put the
 binary on PATH. Use a clean parent directory and a lowercase slug. Each
 destination must be new. A failed copy removes its new directory.
