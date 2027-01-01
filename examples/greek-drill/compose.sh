@@ -5,6 +5,7 @@ here=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 mkdir "$dest"
 dest=$(cd "$dest" && pwd)
 cd "$here/../../templates/expo"
-cp -R app .nvmrc .gitignore NOTICE *.ts *.tsx *.json *.js *.css "$dest/"
+cp -R app progress.mjs .nvmrc .gitignore NOTICE *.ts *.tsx *.json *.js *.css "$dest/"
 cd "$here"
-cp -R app *.ts *.tsx *.mjs openapi.json "$dest/"
+cp -R app entry.js *.ts *.tsx *.mjs openapi.json "$dest/"
+(cd "$dest" && npm pkg set main=entry.js)

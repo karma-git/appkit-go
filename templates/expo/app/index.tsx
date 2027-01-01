@@ -30,7 +30,11 @@ export default function Home() {
         >
           <Card>
             <Feedback message="Choose a workspace layout" />
-            <Progress value={saved ? 1 : 0} total={1} />
+            <Progress
+              label="Workspace preview"
+              value={saved ? 1 : 0}
+              total={1}
+            />
             <Field
               accessibilityLabel="Workspace name"
               placeholder="Workspace name"

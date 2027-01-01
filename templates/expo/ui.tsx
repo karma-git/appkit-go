@@ -1,5 +1,5 @@
-import { createContext, useContext, useState } from "react";
-import { View, Text, Pressable, TextInput } from "react-native";
+import { createContext, useContext, useRef, useState } from "react";
+import { Platform, View, Text, Pressable, TextInput } from "react-native";
 export const light = {
   paper: "#f5f5f5",
   card: "#ffffff",
@@ -56,12 +56,18 @@ export function Button({
   disabled = false,
   selected,
   quiet = false,
+  radio,
 }: {
   label: string;
   run: () => void;
   disabled?: boolean;
   selected?: boolean;
   quiet?: boolean;
+  radio?: {
+    tabIndex: 0 | -1;
+    ref: React.Ref<View>;
+    move: (delta: number) => void;
+  };
 }) {
   const p = useContext(Theme),
     [focus, set] = useState(false),
@@ -69,10 +75,23 @@ export function Button({
     plain = quiet || option;
   return (
     <Pressable
-      {...(option
+      ref={radio?.ref}
+      {...(radio && Platform.OS === "web"
         ? {
+            tabIndex: radio.tabIndex,
             onKeyDown: (event: React.KeyboardEvent) => {
-              if (!disabled && (event.key === " " || event.key === "Enter")) {
+              if (disabled) return;
+              const delta = ["ArrowRight", "ArrowDown"].includes(event.key)
+                ? 1
+                : ["ArrowLeft", "ArrowUp"].includes(event.key)
+                  ? -1
+                  : 0;
+              if (delta) {
+                event.preventDefault();
+                radio.move(delta);
+                return;
+              }
+              if (event.key === " " || event.key === "Enter") {
                 event.preventDefault();
                 run();
               }
@@ -125,6 +144,7 @@ export function Options({
   locked?: boolean;
   label: string;
 }) {
+  const refs = useRef<(View | null)[]>([]);
   return (
     <View
       accessibilityRole="radiogroup"
@@ -134,6 +154,17 @@ export function Options({
       {items.map((item, i) => (
         <Button
           key={i}
+          radio={{
+            ref: (node) => {
+              refs.current[i] = node;
+            },
+            tabIndex: !locked && i === Math.max(0, value) ? 0 : -1,
+            move: (delta) => {
+              const next = (i + delta + items.length) % items.length;
+              choose(next);
+              refs.current[next]?.focus();
+            },
+          }}
           selected={i === value}
           disabled={locked}
           label={String.fromCharCode(65 + i) + "    " + item}
@@ -143,11 +174,24 @@ export function Options({
     </View>
   );
 }
-export function Progress({ value, total }: { value: number; total: number }) {
+export function Progress({
+  label,
+  value,
+  total,
+}: {
+  label: string;
+  value: number;
+  total: number;
+}) {
   const p = useContext(Theme);
   return (
     <View
+      accessible
       accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuenow={value}
       accessibilityValue={{ min: 0, max: total, now: value }}
       className="flex-row gap-1"
     >

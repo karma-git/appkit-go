@@ -22,14 +22,32 @@ const web = Platform.OS === "web" && typeof window !== "undefined";
 const host = web
   ? (window as Window & { Telegram?: { WebApp: Host } }).Telegram?.WebApp
   : undefined;
-const launch = new URLSearchParams(web ? window.location.hash.slice(1) : "");
-export const login =
-  host || launch.has("tgWebAppData")
-    ? {
-        mode: "telegram" as const,
-        raw: host?.initData ?? launch.get("tgWebAppData") ?? "",
-      }
-    : { mode: web ? ("browser" as const) : ("mobile" as const), raw: "" };
+// Keep only a non-secret host marker through Expo Router redirects and reloads.
+function readLaunch() {
+  if (!web) return { mode: "mobile" as const, raw: "" };
+  const url = new URL(window.location.href);
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  const marked = (params: URLSearchParams) =>
+    Array.from(params.keys()).some((key) => key.startsWith("tgWebApp"));
+  if (
+    !host &&
+    !marked(fragment) &&
+    !marked(url.searchParams) &&
+    !url.searchParams.getAll("host").includes("telegram")
+  )
+    return { mode: "browser" as const, raw: "" };
+  const data = fragment.getAll("tgWebAppData");
+  window.history.replaceState(
+    window.history.state,
+    "",
+    url.pathname + "?host=telegram",
+  );
+  return {
+    mode: "telegram" as const,
+    raw: host?.initData ?? (data.length === 1 ? data[0] : ""),
+  };
+}
+export const login = readLaunch();
 export const origin = web
   ? window.location.origin
   : (process.env.EXPO_PUBLIC_API_URL ?? "http://127.0.0.1:4173");

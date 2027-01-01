@@ -155,7 +155,11 @@ export default function Lesson() {
               }}
             >
               <Card>
-                <Progress value={saved.length} total={questions.length} />
+                <Progress
+                  label="Прогресс урока"
+                  value={saved.length}
+                  total={questions.length}
+                />
                 {status === "loading" ? (
                   <Feedback message="Загрузка…" />
                 ) : status === "failed" ? (
