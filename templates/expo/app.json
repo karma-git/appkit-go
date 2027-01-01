@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Starter",
+    "slug": "starter",
+    "scheme": "starter",
+    "plugins": ["expo-router"],
+    "web": { "bundler": "metro", "output": "single" },
+    "ios": { "bundleIdentifier": "org.example.starter" },
+    "android": { "package": "org.example.starter" }
+  }
+}

@@ -1,5 +1,7 @@
 # Architecture decision records
 
+[AppKit-08 — Shared application screens](08-frontend.md)
+
 These decisions explain how AppKit separates the application lifecycle from optional dependencies. See [package maturity](../maturity.md) for the checks that exercise each decision.
 
 1. [AppKit-01 — Independent SDK](01-sdk.md)
