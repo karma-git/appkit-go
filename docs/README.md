@@ -9,6 +9,7 @@ Start with the [runnable core example](../README.md#quick-start-minimal-core) an
 - [Standalone HTTP listeners and graceful draining](architecture.md#standalone-http)
 - [Package boundaries, code generation and route exposure](architecture.md)
 - [Kafka acknowledgements and Outbox recovery](delivery.md)
+- [Telegram capabilities and Greek Drill pilot](telegram.md)
 - [Orders service example and PostgreSQL schema upgrade](orders.md)
 
 ## Deploying with Helm
