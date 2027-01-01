@@ -109,14 +109,14 @@ func TestExpoFixture(t *testing.T) {
 	const cmd = "new mobile --profile expo"
 	run(t, false, cmd)
 	absent(t, "mobile")
-	for _, path := range []string{"package.json", "package-lock.json", "app/index.tsx", ".gitignore", "demo/index.tsx", "node_modules/x.js", ".git/config", ".env", ".npmrc", "dist/index.js", "credentials.json", "key.pem", ".expo/state.json"} {
+	for _, path := range []string{"package.json", "package-lock.json", "app/index.tsx", ".gitignore", "NOTICE", ".nvmrc", "demo/index.tsx", "node_modules/x.js", ".git/config", ".env", ".npmrc", ".private.json", "dist/index.js", "credentials.json", "key.pem", ".expo/state.json"} {
 		put(t, expoRoot+"/"+path, path)
 	}
 	run(t, true, cmd)
-	for _, path := range []string{"package.json", "package-lock.json", "app/index.tsx", ".gitignore"} {
+	for _, path := range []string{"package.json", "package-lock.json", "app/index.tsx", ".gitignore", "NOTICE", ".nvmrc"} {
 		check(t, "mobile/"+path, path)
 	}
-	for _, path := range []string{"demo", "node_modules", ".git", ".env", ".npmrc", "dist", "credentials.json", "key.pem", ".expo"} {
+	for _, path := range []string{"demo", "node_modules", ".git", ".env", ".npmrc", ".private.json", "dist", "credentials.json", "key.pem", ".expo"} {
 		absent(t, "mobile/"+path)
 	}
 	if err := os.Symlink("package.json", expoRoot+"/link"); err != nil {
@@ -124,4 +124,12 @@ func TestExpoFixture(t *testing.T) {
 	}
 	run(t, false, "new unsafe --profile expo")
 	absent(t, "unsafe")
+}
+
+func TestExpoExportBeforeBrowserTests(t *testing.T) {
+	for _, version := range []int{1, 2} {
+		if !strings.HasSuffix(script("expo", version, false), "npm run web\nnpm test\n") {
+			t.Fatalf("checks v%d must export before testing", version)
+		}
+	}
 }

@@ -19,7 +19,7 @@ type profile struct {
 var profiles = map[string]profile{
 	"go-service":   {"go1.26.0", "1", "tested", "go test ./...", "go vet ./...", "go build ./..."},
 	"rust-desktop": {"cargo+rustc1.97.0", "1", "tested headless", "cargo test --offline", "cargo clippy --offline --all-targets -- -D warnings", "cargo build --offline"},
-	"expo":         {"unverified", "external", "experimental fixture only", "npm test", "npm run lint", "npm run build"},
+	"expo":         {"unverified", "external", "experimental copy only", "npm run web\nnpm test", "npm run lint", "npm run web"},
 }
 
 func script(name string, version int, pending bool) string {

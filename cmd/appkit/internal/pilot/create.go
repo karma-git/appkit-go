@@ -125,7 +125,8 @@ func copyExpo(dir string) error {
 		if !d.Type().IsRegular() {
 			return fmt.Errorf("unsafe template entry %s", path)
 		}
-		if !publicFile(base) {
+		publicRootFile := filepath.Dir(path) == expoRoot && (d.Name() == "NOTICE" || d.Name() == ".nvmrc")
+		if !publicRootFile && !publicFile(base) {
 			return nil
 		}
 		rel, err := filepath.Rel(expoRoot, path)

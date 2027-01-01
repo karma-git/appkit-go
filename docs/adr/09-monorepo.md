@@ -77,7 +77,9 @@ configuration, environment variables, CLI flags and exit codes, and Helm
 values. Internal implementations may change. Document replacements, stage
 deprecations and reserve breaking removals for a new major. Publish supported
 upgrade paths and required manual steps. Only checks v1 to v2 is supported
-here. Arbitrary historical migrations are outside the pilot.
+here. Automatic one-step migration from arbitrary historical versions is
+never guaranteed, even beyond the pilot. Follow each documented transition
+in order and complete its manual steps before advancing.
 
 Revisit layout if measured checkout or release costs, dependency conflicts
 in consumer builds or independent release schedules justify separation.
@@ -93,7 +95,9 @@ moving. A future opt-in GitHub Action could use the same local
   Check fresh Go and Rust builds, preserved screen and task bytes, identical
   patch application, empty second patch and reverse application. CLI tests
   cover drift, stale plans, confirmation and the synthetic Expo copy.
-  Real Expo installation and launch remain unverified.
+  The independent [Expo starter](https://github.com/karma-git/appkit-go/pull/8)
+  at `165fe4e` copied byte-for-byte (16 files). Expo installation, web tests,
+  launch, native devices and Telegram remain unverified by this pilot.
 - Before confirmation reverse the saved patch with `git apply -R ../checks.patch`.
   Afterwards revert the dedicated upgrade commit and manual wiring. Pin prior
   SDK and chart versions separately if those components changed.

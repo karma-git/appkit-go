@@ -32,7 +32,7 @@ not discovery of installed tools or dependencies in existing applications.
 | --- | --- | --- | --- | --- | --- |
 | go-service | Go 1.26.0 | 1 | none | none | Linux amd64 |
 | rust-desktop | Rust and Cargo 1.97.0 | 1 | none | none | Linux amd64 headless |
-| expo | unverified | external | none | none | experimental copy fixture only |
+| expo | unverified | external | none | none | experimental copy only |
 
 Other combinations are unverified. No cross-profile tracking or historical
 migration chain. A new Expo source tree has no effect on a Go plan.
@@ -84,8 +84,25 @@ dependencies, VCS state, caches and builds, and rejects links in copied trees.
 It cannot detect secrets embedded in public files. Review input before use.
 
 `go test ./cmd/appkit/... -run TestExpoFixture` checks only a synthetic tree.
-For independent integration, stage the real starter read-only under a temporary
-parent, generate mobile, move it outside the checkout, then run `npm ci`,
-`npm run lint`, `npm test` and the starter's documented export and launch
-checks. Verify paths resolve without the parent and review npm scripts before
-adopting checks. This integration is pending.
+The independent [starter](https://github.com/karma-git/appkit-go/pull/8) at
+`165fe4e` copied all 16 tracked files byte-for-byte, including the root
+`NOTICE` for adapted UI and `.nvmrc` for Node selection.
+
+To repeat, extract `git archive 165fe4e templates/expo` into a temporary
+parent where that revision is available, generate mobile there and compare
+with `diff -r templates/expo mobile`. Move mobile away from the source tree.
+Review scripts before adoption. For separate runtime verification use Node
+24.18.0, npm 11.16.0 and local Chrome in the generated project.
+
+```sh
+npm ci
+npm run typecheck
+npm run lint
+npm run web
+npm test
+npm start
+```
+
+Browser tests read `dist`. Both Expo checks versions run `npm run web` before
+`npm test` and stop on export failure. Copy verification does not establish
+installation, browser, launch, native device or Telegram coverage.
