@@ -127,26 +127,16 @@ func copyExpo(dir string) error {
 		if !d.IsDir() && !d.Type().IsRegular() {
 			return fmt.Errorf("unsafe template entry %s", path)
 		}
-		if appPath, ok := strings.CutPrefix(rel, "app/"); ok {
-			// Inspect the entire route path before generic exclusions. Even a
-			// credential directory can hide an unsupported imported module.
-			if !publicRoute(appPath, d.IsDir()) {
-				first, _, nested := strings.Cut(appPath, "/")
-				credentialDir := d.IsDir() && !nested
-				jsonFile := !d.IsDir() && strings.EqualFold(filepath.Ext(appPath), ".json")
-				if sensitive.MatchString(first) && (credentialDir || jsonFile) {
-					return nil
-				}
-				return fmt.Errorf("unsupported or ambiguous Expo source %q", rel)
+		// Only exact, reserved roots are opaque. Walk data directories so
+		// unsupported modules cannot disappear behind a private-looking name.
+		if d.IsDir() && reservedRoot(rel) {
+			return filepath.SkipDir
+		}
+		if !publicFile(rel, d.IsDir()) {
+			if localData(rel, d.IsDir()) {
+				return nil
 			}
-		} else if !publicFile(rel, d.IsDir()) {
-			if !excluded(d.Name(), d.IsDir()) {
-				return fmt.Errorf("unsupported Expo template path %q", rel)
-			}
-			if d.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
+			return fmt.Errorf("unsupported Expo template path %q", rel)
 		}
 		if d.IsDir() {
 			return nil
@@ -179,9 +169,12 @@ func copyExpo(dir string) error {
 	return nil
 }
 
-// Allow only reviewed starter paths outside the route tree.
+// Allow only reviewed starter paths.
 // Unknown inputs fail the copy so newly required modules cannot disappear silently.
 func publicFile(rel string, dir bool) bool {
+	if path, ok := strings.CutPrefix(rel, "app/"); ok {
+		return publicRoute(path, dir)
+	}
 	if dir {
 		return rel == "app" || rel == "docs"
 	}
@@ -210,7 +203,7 @@ func publicRoute(path string, dir bool) bool {
 			return false
 		}
 	}
-	if (nested || dir) && localDir(strings.ToLower(name)) {
+	if (nested || dir) && (reservedRoot(strings.ToLower(name)) || strings.EqualFold(name, "private")) {
 		return false
 	}
 	return routeName.MatchString(name) && !sensitive.MatchString(name)
@@ -218,20 +211,31 @@ func publicRoute(path string, dir bool) bool {
 
 var sensitive = regexp.MustCompile(`(?i)^(credentials?|service[-_]?account)([._-]|$)`)
 
-func excluded(name string, dir bool) bool {
-	base := strings.ToLower(name)
-	if strings.HasPrefix(base, ".") || sensitive.MatchString(base) {
-		return true
-	}
+// Metadata names are relative to the template root, never arbitrary basenames.
+func localData(rel string, dir bool) bool {
 	if !dir {
-		return filepath.Ext(base) == ".pem"
+		switch rel {
+		case ".git", ".env", ".env.local", ".env.development", ".env.production", ".env.test", ".npmrc", ".private.json":
+			return true
+		}
+		if strings.EqualFold(filepath.Ext(rel), ".pem") {
+			return true
+		}
 	}
-	return localDir(base) || strings.Contains(base, "cache")
+	path := strings.TrimPrefix(rel, "app/")
+	first, _, nested := strings.Cut(path, "/")
+	if !sensitive.MatchString(first) && !strings.EqualFold(first, "private") {
+		return false
+	}
+	if dir {
+		return !nested
+	}
+	return strings.EqualFold(filepath.Ext(path), ".json")
 }
 
-func localDir(base string) bool {
-	switch base {
-	case "cache", "node_modules", "dist", "target", "build", "coverage", "demo", "examples", "private", "android", "ios", "web-build", "out", "vendor", "__pycache__", "native", "shots":
+func reservedRoot(rel string) bool {
+	switch rel {
+	case ".git", ".expo", ".cache", "cache", "node_modules", "dist", "target", "build", "coverage", "demo", "examples", "android", "ios", "web-build", "out", "vendor", "__pycache__", "native", "shots":
 		return true
 	}
 	return false

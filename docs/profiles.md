@@ -84,22 +84,36 @@ Run `appkit new mobile --profile expo` in a directory containing
 `templates/expo/`. Supply a reviewed, self-contained npm project including
 package.json, package-lock.json and public app sources and assets. No parent
 workspace references, demo, private assets, credentials, links or substitutions.
-The [copy filter](../cmd/appkit/internal/pilot/create.go) permits reviewed root
-files, docs/README.md and two route shapes, `app/name.tsx` and
-`app/name/index.tsx`. Names use ASCII letters, digits, underscores, plus
-signs and hyphens. A public route such as `cache-settings` is distinct from
-the reserved `cache` directory. Only the index screen is supported inside
-a route directory. Unsupported JS or TS modules, deeper nesting and
-ambiguous names such as `service_account.tsx`,
-`credential-help.tsx` and `service-account-settings.tsx` fail with the path
-and leave no new destination. Credential JSON stays excluded even under
-`app/`. Unexpected files in that source tree cause refusal before generic
-directory filters can discard imports. Public root metadata includes NOTICE, .gitignore and
-.nvmrc. Hidden local state, credentials, service accounts, dependencies, caches,
-demo, private directories, native exports and shots are excluded. Symlinks in
-traversed paths and unknown non-excluded paths fail creation. Review new
-layouts before extending the list. The CLI neither resolves imports nor detects
-secrets embedded in public files. Only use a reviewed, self-contained tree.
+The [copy filter](../cmd/appkit/internal/pilot/create.go) copies these paths
+verbatim and rejects unsupported paths with cleanup.
+
+- Root files are `.gitignore`, `.nvmrc`, `NOTICE`, `app.json`, `browser.test.mjs`,
+  `eslint.config.js`, `global.css`, `metro.config.js`, `package.json`,
+  `package-lock.json`, `progress.mjs`, `tsconfig.json`, `ui.tsx` and
+  `uniwind-types.d.ts`. Only `docs/README.md` is supported under docs.
+- Routes are `app/name.tsx` or `app/name/index.tsx`. Names use ASCII letters,
+  digits, underscores, plus signs and hyphens. Credential and service account
+  prefixes are reserved. Route directories also exclude private and the
+  reserved root names below, ignoring case. `app/cache-settings/index.tsx`
+  is supported. A root `cache-panel/index.tsx` or `credential-help.tsx` fails.
+
+Only these exact root directories are skipped wholesale. Keep imported
+sources outside them, including when a build happens to contain JavaScript.
+
+- `.git`, `.expo`, `.cache`, `cache`, `node_modules`, `dist`, `target`, `build`,
+  `coverage`, `demo`, `examples`, `android`, `ios`, `web-build`, `out`, `vendor`,
+  `__pycache__`, `native` and `shots`.
+
+Ignored root files are `.git`, `.npmrc`, `.private.json`, `.env`, `.env.local`,
+`.env.development`, `.env.production` and `.env.test`. PEM files are excluded.
+At the root or directly under app, JSON credential files and JSON inside
+private or credential directories are excluded. Credential names begin with
+credential, credentials, serviceaccount, service-account or service_account,
+case-insensitively, followed by a dot, underscore, hyphen or the end of the
+name. The CLI inspects these directories and rejects unexpected code there.
+Other hidden names, unsupported layouts and links in traversed paths fail.
+The CLI neither resolves imports nor detects secrets embedded in public files.
+Only use a reviewed, self-contained tree.
 
 `go test ./cmd/appkit/... -run TestExpo` uses synthetic inputs. With the
 merged [starter](../templates/expo/docs/README.md) commit

@@ -32,9 +32,12 @@ multiple applications demonstrate the same need.
   standalone npm source tree and lockfile at `templates/expo/`. Copy reviewed
   public sources without demo or workspace dependencies. Limit the pilot to
   reviewed root files, docs/README.md, flat TSX screens and one ordinary
-  route directory level with `index.tsx`. Validate application paths before
-  generic exclusions. Reject unsupported modules, deeper routes and ambiguous
-  source names. Exclude credential data and local outputs. Node and Rust are
+  route directory level with `index.tsx`. Apply the same copy-or-refuse
+  rule across the whole tree. Only [reserved root directories](../profiles.md#standalone-expo-handoff)
+  are skipped wholesale. Ignore specified local metadata and credential data.
+  Inspect private and credential directories for unsupported files. Refuse
+  unknown sources with a path and clean up the new destination, including
+  hidden modules and unsupported root imports. Node and Rust are
   unnecessary for Go builds.
 
 ### Ownership and upgrade
