@@ -9,11 +9,28 @@ repos:
       - id: end-of-file-fixer
         exclude: '^gen/'
       - id: check-yaml
+        exclude: '^charts/app/templates/'
       - id: check-merge-conflict
       - id: check-added-large-files
 
   - repo: local
     hooks:
+      - id: helm-app
+        name: Helm app lint, schema, render, package and manifest checks
+        entry: bash hack/check-helm-app.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [manual]
+
+      - id: helm-consumers
+        name: Build the chart fixture with the checkout and released SDK
+        entry: bash hack/check-helm-consumers.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [manual]
+
       - id: lint
         name: Go format, vet, core boundary, and proto lint
         entry: bash hack/lint.sh
