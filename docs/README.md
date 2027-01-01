@@ -1,5 +1,7 @@
 # AppKit documentation
 
+[Expo starter and Greek Drill pilot](frontend.md)
+
 Start with the [runnable core example](../README.md#quick-start-minimal-core) and [package overview](../README.md#packages).
 
 ## Using the SDK
