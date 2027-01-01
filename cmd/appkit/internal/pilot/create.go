@@ -127,11 +127,19 @@ func copyExpo(dir string) error {
 		if !d.IsDir() && !d.Type().IsRegular() {
 			return fmt.Errorf("unsafe template entry %s", path)
 		}
-		if !publicFile(rel, d.IsDir()) {
-			// A screen may be imported even when its name resembles a credential.
-			if !d.IsDir() && strings.EqualFold(filepath.Ext(rel), ".tsx") {
-				return fmt.Errorf("unsupported or ambiguous Expo screen %q", rel)
+		if appPath, ok := strings.CutPrefix(rel, "app/"); ok {
+			// Inspect the entire route path before generic exclusions. Even a
+			// credential directory can hide an unsupported imported module.
+			if !publicRoute(appPath, d.IsDir()) {
+				first, _, nested := strings.Cut(appPath, "/")
+				credentialDir := d.IsDir() && !nested
+				jsonFile := !d.IsDir() && strings.EqualFold(filepath.Ext(appPath), ".json")
+				if sensitive.MatchString(first) && (credentialDir || jsonFile) {
+					return nil
+				}
+				return fmt.Errorf("unsupported or ambiguous Expo source %q", rel)
 			}
+		} else if !publicFile(rel, d.IsDir()) {
 			if !excluded(d.Name(), d.IsDir()) {
 				return fmt.Errorf("unsupported Expo template path %q", rel)
 			}
@@ -171,7 +179,7 @@ func copyExpo(dir string) error {
 	return nil
 }
 
-// Allow only reviewed starter paths and flat application screens.
+// Allow only reviewed starter paths outside the route tree.
 // Unknown inputs fail the copy so newly required modules cannot disappear silently.
 func publicFile(rel string, dir bool) bool {
 	if dir {
@@ -184,10 +192,30 @@ func publicFile(rel string, dir bool) bool {
 		"ui.tsx", "uniwind-types.d.ts":
 		return true
 	}
-	return screen.MatchString(rel) && !sensitive.MatchString(filepath.Base(rel))
+	return false
 }
 
-var screen = regexp.MustCompile(`^app/[A-Za-z0-9_+-][A-Za-z0-9_+-]*[.]tsx$`)
+var routeName = regexp.MustCompile(`^[A-Za-z0-9_+-]+$`)
+
+func publicRoute(path string, dir bool) bool {
+	name, child, nested := strings.Cut(path, "/")
+	if nested {
+		if dir || child != "index.tsx" {
+			return false
+		}
+	} else if !dir {
+		var ok bool
+		name, ok = strings.CutSuffix(name, ".tsx")
+		if !ok {
+			return false
+		}
+	}
+	if (nested || dir) && localDir(strings.ToLower(name)) {
+		return false
+	}
+	return routeName.MatchString(name) && !sensitive.MatchString(name)
+}
+
 var sensitive = regexp.MustCompile(`(?i)^(credentials?|service[-_]?account)([._-]|$)`)
 
 func excluded(name string, dir bool) bool {
@@ -198,9 +226,13 @@ func excluded(name string, dir bool) bool {
 	if !dir {
 		return filepath.Ext(base) == ".pem"
 	}
+	return localDir(base) || strings.Contains(base, "cache")
+}
+
+func localDir(base string) bool {
 	switch base {
-	case "node_modules", "dist", "target", "build", "coverage", "demo", "examples", "private", "android", "ios", "web-build", "out", "vendor", "__pycache__", "native", "shots":
+	case "cache", "node_modules", "dist", "target", "build", "coverage", "demo", "examples", "private", "android", "ios", "web-build", "out", "vendor", "__pycache__", "native", "shots":
 		return true
 	}
-	return strings.Contains(base, "cache")
+	return false
 }

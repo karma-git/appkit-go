@@ -85,10 +85,16 @@ Run `appkit new mobile --profile expo` in a directory containing
 package.json, package-lock.json and public app sources and assets. No parent
 workspace references, demo, private assets, credentials, links or substitutions.
 The [copy filter](../cmd/appkit/internal/pilot/create.go) permits reviewed root
-files, docs/README.md and flat app/*.tsx screens with simple names such as
-`reset-password.tsx`. Ambiguous TSX names such as `service_account.tsx`,
+files, docs/README.md and two route shapes, `app/name.tsx` and
+`app/name/index.tsx`. Names use ASCII letters, digits, underscores, plus
+signs and hyphens. A public route such as `cache-settings` is distinct from
+the reserved `cache` directory. Only the index screen is supported inside
+a route directory. Unsupported JS or TS modules, deeper nesting and
+ambiguous names such as `service_account.tsx`,
 `credential-help.tsx` and `service-account-settings.tsx` fail with the path
-and leave no new destination. Rename the screen and update its imports first. Public root metadata includes NOTICE, .gitignore and
+and leave no new destination. Credential JSON stays excluded even under
+`app/`. Unexpected files in that source tree cause refusal before generic
+directory filters can discard imports. Public root metadata includes NOTICE, .gitignore and
 .nvmrc. Hidden local state, credentials, service accounts, dependencies, caches,
 demo, private directories, native exports and shots are excluded. Symlinks in
 traversed paths and unknown non-excluded paths fail creation. Review new
@@ -102,6 +108,12 @@ merged [starter](../templates/expo/docs/README.md) commit
 archive. All 17 files, including progress.mjs, copied byte-for-byte. The
 script also compares used trees with synthetic credentials, native output,
 screenshots and an imported reset-password route separately and together.
+
+Run `bash cmd/appkit/expo-import.sh` to compare an 18-file fixture whose
+entry imports a route that imports the shared UI. Add `--web` to install
+locked dependencies, typecheck, export and run Chrome against both the
+control and generated copies. The browser waits for “Cache settings ready”.
+This optional test runs only the pinned fixture outside the checkout.
 
 For launch checks, generate mobile from a clean archive and move it outside
 the checkout before running any npm commands.
@@ -118,5 +130,13 @@ npm start
 ```
 
 Browser tests read `dist`. Both Expo checks versions run `npm run web` before
-`npm test` and stop on export failure. Copy verification does not establish
-installation, browser, launch, native device or Telegram coverage.
+`npm test` and stop on export failure. The imported feature passed
+the separate web check. Interactive launch, native devices and Telegram
+remain outside that evidence.
+
+
+## Deferred Go build advisory
+
+For version-like slugs such as `v2` and `v12`, Go can emit `example.com`
+instead of the slug. The generated ignore rules do not cover that executable.
+A deterministic build destination is deferred.

@@ -31,9 +31,10 @@ multiple applications demonstrate the same need.
 - **[Expo](https://github.com/karma-git/appkit-go/issues/4)** supplies its own
   standalone npm source tree and lockfile at `templates/expo/`. Copy reviewed
   public sources without demo or workspace dependencies. Limit the pilot to
-  the reviewed root files, docs/README.md and simple flat TSX routes. Exclude
-  credentials and local outputs. Reject unknown layouts and ambiguous screen
-  names explicitly to avoid leaving imports without their TSX files. Node and Rust are
+  reviewed root files, docs/README.md, flat TSX screens and one ordinary
+  route directory level with `index.tsx`. Validate application paths before
+  generic exclusions. Reject unsupported modules, deeper routes and ambiguous
+  source names. Exclude credential data and local outputs. Node and Rust are
   unnecessary for Go builds.
 
 ### Ownership and upgrade
@@ -103,8 +104,11 @@ moving. A future opt-in GitHub Action could use the same local
   The merged [Expo starter](../../templates/expo/docs/README.md)
   at `2635d7c` copied byte-for-byte (17 files). The optional
   [archive check](../../cmd/appkit/expo-smoke.sh) also verifies used starter
-  copies and preservation of imported routes. Expo installation, web tests,
-  launch, native devices and Telegram remain unverified by this pilot.
+  copies and preservation of imported routes. The separate
+  [import check](../../cmd/appkit/expo-import.sh) compares 18 files and
+  verifies the imported UI in Chrome after typecheck and web export with
+  `--web`. Interactive launch, native devices and Telegram remain unverified.
+  The version-like Go slug binary ignore issue remains deferred.
 - Before confirmation reverse the saved patch with `git apply -R ../checks.patch`.
   Afterwards revert the dedicated upgrade commit and manual wiring. Pin prior
   SDK and chart versions separately if those components changed.
