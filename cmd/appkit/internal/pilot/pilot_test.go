@@ -213,3 +213,39 @@ func TestGoModuleNames(t *testing.T) {
 		check(t, name+"/go.mod", "module example.com/"+name+"\n\ngo 1.26.0\n")
 	}
 }
+
+func TestExpoImportedFeature(t *testing.T) {
+	t.Chdir(t.TempDir())
+	files := map[string]string{
+		"package.json": "{}", "package-lock.json": "{}",
+		"app/index.tsx": `import CacheSettings from "./cache-settings/index";
+export default function Home() { return <CacheSettings />; }`,
+		"app/cache-settings/index.tsx": `import { Feedback } from "../../ui";
+export default function CacheSettings() { return <Feedback message="Cache settings ready" />; }`,
+		"ui.tsx": `export function Feedback({message}: {message: string}) { return <div>{message}</div>; }`,
+	}
+	for path, data := range files {
+		put(t, expoRoot+"/"+path, data)
+	}
+	run(t, true, "new mobile --profile expo")
+	for path, data := range files {
+		check(t, "mobile/"+path, data)
+	}
+}
+
+func TestExpoUnsupportedImports(t *testing.T) {
+	for _, path := range []string{"credential-help.ts", "credential-sample.js", "service-account-status/index.tsx", "credentials/view.tsx", "private/index.tsx", "more/other.tsx", "more/deeper/index.tsx", "profile.ts"} {
+		t.Run(path, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			put(t, expoRoot+"/package.json", "{}")
+			put(t, expoRoot+"/package-lock.json", "{}")
+			put(t, expoRoot+"/app/index.tsx", `import "./`+strings.TrimSuffix(path, filepath.Ext(path))+`";`)
+			put(t, expoRoot+"/app/"+path, "export default function Info() { return null; }")
+			err := Run([]string{"new", "mobile", "--profile", "expo"}, &bytes.Buffer{})
+			if err == nil || !strings.Contains(err.Error(), "app/"+strings.Split(path, "/")[0]) {
+				t.Fatalf("expected path error for %s, got %v", path, err)
+			}
+			absent(t, "mobile")
+		})
+	}
+}
