@@ -12,18 +12,23 @@ before creating a directory. A failed copy removes its new directory.
 appkit new api --profile go-service
 appkit new notes --profile rust-desktop
 cd notes
+git init
 task lint
 task test
 task build
-cargo run --offline
+cargo run --locked --offline
 ```
 
 Generated ignore rules cover the project-named Go binary and Rust target directory.
-Go serves GET /health on loopback port 8080 with `go run .`. Rust renders
-a screen title in a headless shell. Add a GUI separately. Neither starter
-requires a service, SDK, chart or Node. Task is optional, see Taskfile.yml
-for direct commands. Run `bash cmd/appkit/smoke.sh` from the checkout to
-exercise both offline in temporary repositories with Git, Task and Clippy.
+Go serves GET /health on loopback port 8080 with `go run .`. Rust scaffolds a
+minimal headless Cargo workspace (`<name>-core` + `<name>-cli`) with `Cargo.lock`,
+`rust-toolchain.toml`, `.pre-commit-config.yaml` and `Taskfile.yml` without
+forcing `iced`, GPUI, Tokio or SQLite. Add a GUI separately. Neither starter
+requires a service, SDK, chart or Node. Task is optional, see Taskfile.yml and
+`.pre-commit-config.yaml` for direct commands. Run `bash cmd/appkit/smoke.sh`
+from the checkout to exercise both offline in temporary repositories with Git,
+Task, pre-commit, Clippy and rustfmt. See [AppKit Rust pilot guide](rust.md)
+for the shared `sdk/rust/` conformance workspace and crate comparison.
 
 ## Compatibility
 
@@ -34,7 +39,7 @@ not discovery of installed tools or dependencies in existing applications.
 | Profile | Tooling (Task 3.54.0) | Template | SDK | Chart | Evidence |
 | --- | --- | --- | --- | --- | --- |
 | go-service | Go 1.26.0 | 1 | none | none | Linux amd64 |
-| rust-desktop | Rust and Cargo 1.97.0 | 1 | none | none | Linux amd64 headless |
+| rust-desktop | Rust and Cargo 1.97.0 | 2 | none | none | Linux amd64 headless |
 | expo | unverified | external | none | none | experimental copy only |
 
 Other combinations are unverified. No cross-profile tracking or historical
