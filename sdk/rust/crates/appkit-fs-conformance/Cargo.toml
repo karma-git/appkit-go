@@ -1,0 +1,13 @@
+[package]
+name = "appkit-fs-conformance"
+description = "Reusable conformance test suite for local atomic file replacement in Rust"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+atomic-write-file = "0.3.1"
+tempfile = "3.27.0"
