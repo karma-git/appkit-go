@@ -6,7 +6,8 @@ Build from the checkout with `go build -o /tmp/appkit ./cmd/appkit` and put the
 binary on PATH. Use a clean parent directory and a lowercase slug. Each
 destination must be new. Go services reject reserved module elements
 `aux`, `con`, `prn`, `nul`, `com1` through `com9` and `lpt1` through `lpt9`
-before creating a directory. A failed copy removes its new directory.
+before creating a directory. Rust projects reject the same reserved names,
+trailing dashes and repeated dashes. A failed copy removes its new directory.
 
 ```sh
 appkit new api --profile go-service
@@ -32,9 +33,10 @@ for the shared `sdk/rust/` conformance workspace and crate comparison.
 
 ## Compatibility
 
-CLI pilot 1 supports only the following checks v1 to v2 transitions. The
-baseline remains fixed on both sides. These versions describe test coverage,
-not discovery of installed tools or dependencies in existing applications.
+CLI pilot 1 upgrades Go and Expo checks from v1 to v2. Rust checks upgrade
+from v1 or either v2 verification state to v3. A fresh confirmation is
+required. These versions describe the tested baseline. The CLI does not
+inspect installed tools or upgrade templates in existing applications.
 
 | Profile | Tooling (Task 3.54.0) | Template | SDK | Chart | Evidence |
 | --- | --- | --- | --- | --- | --- |
@@ -47,7 +49,8 @@ migration chain. A new Expo source tree has no effect on a Go plan.
 
 ## Review and rollback
 
-From the application root, new and existing projects start unmanaged.
+New and existing projects start unmanaged. Run from the application root
+or, for a nested Rust workspace, the directory containing its Cargo.lock.
 
 ```sh
 appkit doctor
@@ -65,14 +68,17 @@ sh .appkit-check
 Only adopt the standalone checks rule if the commands suit the project.
 Its entire .appkit-check script is reserved. The CLI never edits Taskfile.yml,
 screens, package manifests or other fields. Adoption creates v1 (tests).
-The plan adds lint before tests. Apply validates a digest of both script
+The plan adds lint before tests. Rust v3 also checks the selected headless
+dependency tree and performs a locked build. See the [Rust guide](rust.md)
+for package selection and offline prerequisites. Apply validates a digest of both script
 versions and checks the source again before atomic replacement. Use a trusted,
 quiescent local checkout with regular files, hard-link and rename support.
 Keep the managed script and template files free of hard-linked aliases.
 Unix builds reject multiple links. Other platforms require manual verification
 because replacement would leave aliases pointing to stale content.
 Do not run concurrent writers. A conflict or unsupported version exits 1.
-Review local edits manually and move custom checks elsewhere before retrying.
+For a recognized header the error includes a local diff on stderr. Review
+it privately and move custom checks elsewhere before retrying.
 
 After passing checks, wire the script into your shared tasks manually and
 run the exact `appkit confirm checks TOKEN` from doctor to record verification.
