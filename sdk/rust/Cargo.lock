@@ -3,6 +3,14 @@
 version = 4
 
 [[package]]
+name = "appkit-fs"
+version = "0.1.0"
+dependencies = [
+ "appkit-fs-conformance",
+ "tempfile",
+]
+
+[[package]]
 name = "appkit-fs-conformance"
 version = "0.1.0"
 dependencies = [
