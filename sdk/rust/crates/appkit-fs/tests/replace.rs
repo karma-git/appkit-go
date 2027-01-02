@@ -45,3 +45,17 @@ fn replaces_the_link_without_copying_its_referents_permissions() -> io::Result<(
     assert_eq!(link.metadata()?.permissions().mode() & 0o7777, 0o600);
     Ok(())
 }
+
+#[test]
+fn rejects_special_destinations() -> io::Result<()> {
+    use std::{os::unix::fs::FileTypeExt, process::Command};
+
+    let dir = tempfile::tempdir()?;
+    let fifo = dir.path().join("fifo");
+    assert!(Command::new("mkfifo").arg(&fifo).status()?.success());
+    let result = replace(&fifo, |out| out.write_all(b"new"));
+    assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidInput);
+    assert!(fifo.symlink_metadata()?.file_type().is_fifo());
+    assert_eq!(fs::read_dir(dir.path())?.count(), 1);
+    Ok(())
+}
