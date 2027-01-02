@@ -1,0 +1,13 @@
+[package]
+name = "appkit-fs"
+description = "Unpublished pilot for local replacement preserving ordinary Unix access bits"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tempfile = "3.27.0"
+
+[dev-dependencies]
+appkit-fs-conformance = { path = "../appkit-fs-conformance" }

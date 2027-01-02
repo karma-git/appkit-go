@@ -1,28 +1,43 @@
 #!/usr/bin/env bash
-# Run from the repository root with Go, Task, Git and Rust (including Clippy).
+# Run from the repository root with Go, Task, pre-commit, Python 3, Git and Rust (including Clippy and rustfmt).
 set -euo pipefail
 tmp=$(mktemp -d)
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 trap 'rm -rf "$tmp"' EXIT
 go build -o "$tmp/appkit" ./cmd/appkit
+bash cmd/appkit/rust-smoke.sh "$tmp/appkit"
 cd "$tmp"
 export PATH="$tmp:$PATH" GOWORK=off GOPROXY=off CARGO_NET_OFFLINE=true
 for profile in go-service rust-desktop; do
   appkit new "$profile" --profile "$profile"
   (
     cd "$profile"
+    latest=v2
+    if [[ $profile == rust-desktop ]]; then
+      latest=v4
+      task lint
+      task test
+      task build
+      export CARGO_TARGET_DIR="$tmp/clean"
+    fi
     git init -q
     task lint
     task test
     task build
     if [[ $profile == rust-desktop ]]; then
-      git check-ignore -q target/debug/desktop
+      git check-ignore -q "target/debug/${profile}-cli"
+      cargo tree --locked --offline --no-default-features -e features --prefix none > ../tree
+      grep -F "${profile}-core v" ../tree
+      if grep -E '(tokio|sqlite|iced|gpui|wgpu|winit)' ../tree; then exit 1; fi
+      test "$(env -i "$CARGO_TARGET_DIR/debug/${profile}-cli")" = "${profile}-cli: ready"
+      cargo run --locked --offline --no-default-features | grep -F "${profile}-cli: ready"
+      echo '// Local core note' >> "crates/${profile}-core/src/lib.rs"
+      cp "crates/${profile}-core/src/lib.rs" ../original.rs
+      cp Cargo.toml ../original-cargo.toml
+      cp Cargo.lock ../original-cargo.lock
+      cp .pre-commit-config.yaml ../original-pre-commit.yaml
     else
       git check-ignore -q "$profile"
-    fi
-    if [[ $profile == rust-desktop ]]; then
-      echo '// Local screen' >> screen.rs
-      cp screen.rs ../original.rs
     fi
     printf '\n  custom:\n    cmds: ["echo local"]\n' >> Taskfile.yml
     cp Taskfile.yml ../original.yml
@@ -33,13 +48,33 @@ for profile in go-service rust-desktop; do
     appkit upgrade apply "$token"
     git apply --reverse --check ../review.patch
     sh .appkit-check
-    test -z "$(appkit upgrade plan --patch)"
+    appkit upgrade plan --patch > ../repeat.patch
+    test ! -s ../repeat.patch
     cmp Taskfile.yml ../original.yml
     if [[ $profile == rust-desktop ]]; then
-      cmp screen.rs ../original.rs
+      cmp "crates/${profile}-core/src/lib.rs" ../original.rs
+      cmp Cargo.toml ../original-cargo.toml
+      cmp Cargo.lock ../original-cargo.lock
+      cmp .pre-commit-config.yaml ../original-pre-commit.yaml
     fi
     git apply --reverse ../review.patch
-    appkit doctor | grep 'v1 -> v2'
+    appkit doctor | grep -F "v1 -> $latest"
+    appkit upgrade apply "$token"
+    sh .appkit-check
+    confirm=$(appkit doctor | awk '/appkit confirm checks/ {print $NF}')
+    appkit confirm checks "$confirm"
+    appkit doctor | grep -Fq 'Current, verification recorded'
+    appkit upgrade plan --patch > ../repeat.patch
+    test ! -s ../repeat.patch
+    echo '# local edit' >> .appkit-check
+    if appkit upgrade plan > ../conflict 2>&1; then
+      echo "expected local edit refusal" >&2
+      exit 1
+    fi
+    grep -F 'doctor --diff' ../conflict
+    if grep -Fq 'local edit' ../conflict; then exit 1; fi
+    if appkit doctor --diff > ../local.diff 2>/dev/null; then exit 1; fi
+    grep -F '+# local edit' ../local.diff
   )
 done
 for slug in auxiliary console com0 com10 lpt0 lpt10; do

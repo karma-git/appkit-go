@@ -14,3 +14,4 @@ These decisions explain how AppKit separates the application lifecycle from opti
 6. [AppKit-06 — Native Kafka and narrow publishing](06-messaging.md)
 7. [AppKit-07 — Package-level stability](07-maturity.md)
 10. [AppKit-10 — Telegram clients share the product account and progress](10-telegram.md)
+11. [AppKit-11 — Rust shared checks, conformance tests, and crate extraction criteria](11-rust.md)

@@ -27,7 +27,8 @@ multiple applications demonstrate the same need.
 - **go-service** starts a loopback health endpoint with standard Go packages.
   Reject reserved Go module names before creating the project.
   Core and config stay standard-library only. Services opt into adapters.
-- **rust-desktop** tests screen rendering headlessly. A GUI is optional.
+- **rust-desktop** began with a headless screen test. [AppKit-11](11-rust.md)
+  introduces a product core and a thin CLI. A GUI is optional.
 - **[Expo](https://github.com/karma-git/appkit-go/issues/4)** supplies its own
   standalone npm source tree and lockfile at `templates/expo/`. Copy reviewed
   public sources without demo or workspace dependencies. Limit the pilot to
@@ -53,7 +54,8 @@ workspace coverage. The pilot leaves this conflict for human review. It does
 not parse or manage shared fields. Preserve that command and unrelated fields
 when manually wiring the script into a separate task.
 
-For an exact v1 script the safe change adds lint before tests at v2. Plan
+For Go and Expo, an exact v1 script gains lint before tests at v2.
+Rust can upgrade exact v1, v2 and v3 rules directly to v4. Plan
 prints a digest of the expected and proposed bytes. Apply recomputes it,
 rechecks the source and replaces the file by rename in an idle checkout.
 Unix rejects hard-linked aliases. Elsewhere verify single ownership manually.
@@ -85,8 +87,7 @@ Within a major version preserve stable public APIs, documented behavior,
 configuration, environment variables, CLI flags and exit codes, and Helm
 values. Internal implementations may change. Document replacements, stage
 deprecations and reserve breaking removals for a new major. Publish supported
-upgrade paths and required manual steps. Only checks v1 to v2 is supported
-here. Automatic one-step migration from arbitrary historical versions is
+upgrade paths and required manual steps. See the [supported checks transitions](../profiles.md#compatibility). Automatic one-step migration from arbitrary historical versions is
 never guaranteed, even beyond the pilot. Follow each documented transition
 in order and complete its manual steps before advancing.
 
@@ -101,7 +102,7 @@ moving. A future opt-in GitHub Action could use the same local
 - Run `task lint`, `task test`, `task build` and `task consumers`. Check isolated
   downstream builds, tidy output, dependency closure and binary symbols.
 - Run `bash cmd/appkit/smoke.sh` for the [tested combinations](../profiles.md#compatibility).
-  Check fresh Go and Rust builds, preserved screen and task bytes, identical
+  Check fresh Go and Rust builds, preserved source and task bytes, identical
   patch application, empty second patch and reverse application. CLI tests
   cover drift, stale plans, confirmation and the synthetic Expo copy.
   The merged [Expo starter](../../templates/expo/docs/README.md)

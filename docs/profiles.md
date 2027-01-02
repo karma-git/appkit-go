@@ -6,35 +6,43 @@ Build from the checkout with `go build -o /tmp/appkit ./cmd/appkit` and put the
 binary on PATH. Use a clean parent directory and a lowercase slug. Each
 destination must be new. Go services reject reserved module elements
 `aux`, `con`, `prn`, `nul`, `com1` through `com9` and `lpt1` through `lpt9`
-before creating a directory. A failed copy removes its new directory.
+before creating a directory. Rust projects reject the same reserved names,
+trailing dashes and repeated dashes. A failed copy removes its new directory.
 
 ```sh
 appkit new api --profile go-service
 appkit new notes --profile rust-desktop
 cd notes
+git init
 task lint
 task test
 task build
-cargo run --offline
+cargo run --locked --offline
 ```
 
 Generated ignore rules cover the project-named Go binary and Rust target directory.
-Go serves GET /health on loopback port 8080 with `go run .`. Rust renders
-a screen title in a headless shell. Add a GUI separately. Neither starter
-requires a service, SDK, chart or Node. Task is optional, see Taskfile.yml
-for direct commands. Run `bash cmd/appkit/smoke.sh` from the checkout to
-exercise both offline in temporary repositories with Git, Task and Clippy.
+Go serves GET /health on loopback port 8080 with `go run .`. Rust scaffolds a
+minimal headless Cargo workspace (`<name>-core` + `<name>-cli`) with `Cargo.lock`,
+`rust-toolchain.toml`, `.pre-commit-config.yaml` and `Taskfile.yml` without
+forcing `iced`, GPUI, Tokio or SQLite. Add a GUI separately. Neither starter
+requires a service, SDK, chart or Node. Task is optional, see Taskfile.yml and
+`.pre-commit-config.yaml` for direct commands. Run `bash cmd/appkit/smoke.sh`
+from the checkout to exercise both offline in temporary repositories with Git,
+Task, pre-commit, Python 3, Clippy and rustfmt. See [AppKit Rust pilot guide](rust.md)
+for the shared `sdk/rust/` conformance workspace and crate comparison.
 
 ## Compatibility
 
-CLI pilot 1 supports only the following checks v1 to v2 transitions. The
-baseline remains fixed on both sides. These versions describe test coverage,
-not discovery of installed tools or dependencies in existing applications.
+CLI pilot 1 upgrades Go and Expo checks from v1 to v2. Rust checks upgrade
+from v1 and both pending and confirmed v2 and v3 scripts to v4. Each
+upgrade requires fresh confirmation. These versions describe the tested
+baseline. The CLI does not inspect installed tools or upgrade templates
+in existing applications.
 
 | Profile | Tooling (Task 3.54.0) | Template | SDK | Chart | Evidence |
 | --- | --- | --- | --- | --- | --- |
 | go-service | Go 1.26.0 | 1 | none | none | Linux amd64 |
-| rust-desktop | Rust and Cargo 1.97.0 | 1 | none | none | Linux amd64 headless |
+| rust-desktop | Rust and Cargo 1.97.0, Python 3 | 2 | none | none | Linux amd64 headless |
 | expo | unverified | external | none | none | experimental copy only |
 
 Other combinations are unverified. No cross-profile tracking or historical
@@ -42,7 +50,8 @@ migration chain. A new Expo source tree has no effect on a Go plan.
 
 ## Review and rollback
 
-From the application root, new and existing projects start unmanaged.
+New and existing projects start unmanaged. Run from the application root
+or, for a nested Rust workspace, the directory containing its Cargo.lock.
 
 ```sh
 appkit doctor
@@ -60,14 +69,20 @@ sh .appkit-check
 Only adopt the standalone checks rule if the commands suit the project.
 Its entire .appkit-check script is reserved. The CLI never edits Taskfile.yml,
 screens, package manifests or other fields. Adoption creates v1 (tests).
-The plan adds lint before tests. Apply validates a digest of both script
-versions and checks the source again before atomic replacement. Use a trusted,
+The plan adds lint before tests. Rust v4 checks the selected headless dependency
+tree and requires a locked build with a binary or library per selected
+package. See the [Rust guide](rust.md) for package selection and offline
+prerequisites. Apply validates a digest of both script versions and checks
+the source again before atomic replacement. Use a trusted,
 quiescent local checkout with regular files, hard-link and rename support.
 Keep the managed script and template files free of hard-linked aliases.
 Unix builds reject multiple links. Other platforms require manual verification
 because replacement would leave aliases pointing to stale content.
 Do not run concurrent writers. A conflict or unsupported version exits 1.
-Review local edits manually and move custom checks elsewhere before retrying.
+Routine errors omit local script contents. For a recognized header, run
+`appkit doctor --diff` privately to print the local changes to stdout.
+It still exits 1 on conflict. Keep this output out of shared logs and
+move custom checks elsewhere before retrying.
 
 After passing checks, wire the script into your shared tasks manually and
 run the exact `appkit confirm checks TOKEN` from doctor to record verification.
