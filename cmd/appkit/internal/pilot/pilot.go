@@ -17,9 +17,22 @@ type profile struct {
 }
 
 var profiles = map[string]profile{
-	"go-service":   {"go1.26.0", "1", "tested", "go test ./...", "go vet ./...", "go build ./..."},
-	"rust-desktop": {"cargo+rustc1.97.0", "1", "tested headless", "cargo test --offline", "cargo clippy --offline --all-targets -- -D warnings", "cargo build --offline"},
-	"expo":         {"unverified", "external", "experimental copy only", "npm run web\nnpm test", "npm run lint", "npm run web"},
+	"go-service": {"go1.26.0", "1", "tested", "go test ./...", "go vet ./...", "go build ./..."},
+	"rust-desktop": {
+		tools:    "cargo+rustc1.97.0",
+		template: "2",
+		status:   "tested headless",
+		test:     "cargo test --workspace --locked\ncargo build --workspace --locked",
+		lint: "cargo fmt --all -- --check\n" +
+			"cargo clippy --workspace --all-targets --locked -- -D warnings\n" +
+			"tree=$(cargo tree --locked --no-default-features -e features)\n" +
+			"if printf '%s\\n' \"$tree\" | grep -Eq '(^|[[:space:]])(iced|iced_core|iced_winit|gpui|winit|wgpu)[[:space:]]v'; then\n" +
+			"  echo 'unexpected GUI dependency in headless cargo tree' >&2\n" +
+			"  exit 1\n" +
+			"fi",
+		build: "cargo build --workspace --locked",
+	},
+	"expo": {"unverified", "external", "experimental copy only", "npm run web\nnpm test", "npm run lint", "npm run web"},
 }
 
 func script(name string, version int, pending bool) string {

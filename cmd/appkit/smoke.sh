@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run from the repository root with Go, Task, Git and Rust (including Clippy).
+# Run from the repository root with Go, Task, pre-commit, Git and Rust (including Clippy and rustfmt).
 set -euo pipefail
 tmp=$(mktemp -d)
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
@@ -16,13 +16,15 @@ for profile in go-service rust-desktop; do
     task test
     task build
     if [[ $profile == rust-desktop ]]; then
-      git check-ignore -q target/debug/desktop
+      git check-ignore -q "target/debug/${profile}-cli"
+      cargo run --locked --offline | grep -Fq "${profile}-cli: ready"
+      echo '// Local core note' >> "crates/${profile}-core/src/lib.rs"
+      cp "crates/${profile}-core/src/lib.rs" ../original.rs
+      cp Cargo.toml ../original-cargo.toml
+      cp Cargo.lock ../original-cargo.lock
+      cp .pre-commit-config.yaml ../original-pre-commit.yaml
     else
       git check-ignore -q "$profile"
-    fi
-    if [[ $profile == rust-desktop ]]; then
-      echo '// Local screen' >> screen.rs
-      cp screen.rs ../original.rs
     fi
     printf '\n  custom:\n    cmds: ["echo local"]\n' >> Taskfile.yml
     cp Taskfile.yml ../original.yml
@@ -36,10 +38,22 @@ for profile in go-service rust-desktop; do
     test -z "$(appkit upgrade plan --patch)"
     cmp Taskfile.yml ../original.yml
     if [[ $profile == rust-desktop ]]; then
-      cmp screen.rs ../original.rs
+      cmp "crates/${profile}-core/src/lib.rs" ../original.rs
+      cmp Cargo.toml ../original-cargo.toml
+      cmp Cargo.lock ../original-cargo.lock
+      cmp .pre-commit-config.yaml ../original-pre-commit.yaml
     fi
     git apply --reverse ../review.patch
-    appkit doctor | grep 'v1 -> v2'
+    appkit doctor | grep -Fq 'v1 -> v2'
+    appkit upgrade apply "$token"
+    confirm=$(appkit doctor | awk '/appkit confirm checks/ {print $NF}')
+    appkit confirm checks "$confirm"
+    appkit doctor | grep -Fq 'Current, verification recorded'
+    echo '# local edit' >> .appkit-check
+    if appkit upgrade plan >/dev/null 2>&1; then
+      echo "expected local edit refusal" >&2
+      exit 1
+    fi
   )
 done
 for slug in auxiliary console com0 com10 lpt0 lpt10; do

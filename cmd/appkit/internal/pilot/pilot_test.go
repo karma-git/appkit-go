@@ -48,7 +48,7 @@ func TestLifecycle(t *testing.T) {
 	t.Chdir(t.TempDir())
 	run(t, true, "new desktop --profile rust-desktop")
 	t.Chdir("desktop")
-	put(t, "screen.rs", "// custom screen")
+	put(t, "crates/desktop-core/src/lib.rs", "// custom core")
 	put(t, "Taskfile.yml", "version: '3'\ntasks:\n  custom: go test ./...\n")
 	for _, cmd := range []string{"doctor", "upgrade plan"} {
 		if !strings.Contains(run(t, true, cmd), "Report only") {
@@ -74,7 +74,7 @@ func TestLifecycle(t *testing.T) {
 	put(t, rule, old)
 	run(t, true, apply)
 	check(t, rule, script("rust-desktop", 2, true))
-	check(t, "screen.rs", "// custom screen")
+	check(t, "crates/desktop-core/src/lib.rs", "// custom core")
 	check(t, "Taskfile.yml", "version: '3'\ntasks:\n  custom: go test ./...\n")
 	if run(t, true, "upgrade plan --patch") != "" {
 		t.Fatal("nonempty repeat")
@@ -247,5 +247,135 @@ func TestExpoUnsupportedImports(t *testing.T) {
 			}
 			absent(t, "mobile")
 		})
+	}
+}
+
+func TestRustWorkspaceScaffold(t *testing.T) {
+	t.Chdir(t.TempDir())
+	run(t, true, "new my-tool --profile rust-desktop")
+	absent(t, "my-tool/"+rule)
+
+	required := []string{
+		"my-tool/.gitignore",
+		"my-tool/Cargo.toml",
+		"my-tool/Cargo.lock",
+		"my-tool/rust-toolchain.toml",
+		"my-tool/Taskfile.yml",
+		"my-tool/.pre-commit-config.yaml",
+		"my-tool/crates/my-tool-core/Cargo.toml",
+		"my-tool/crates/my-tool-core/src/lib.rs",
+		"my-tool/crates/my-tool-cli/Cargo.toml",
+		"my-tool/crates/my-tool-cli/src/main.rs",
+	}
+	for _, path := range required {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("missing scaffolded file %s: %v", path, err)
+		}
+	}
+
+	cargoToml, err := os.ReadFile("my-tool/Cargo.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cargoLock, err := os.ReadFile("my-tool/Cargo.lock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cliMain, err := os.ReadFile("my-tool/crates/my-tool-cli/src/main.rs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(cliMain), "use my_tool_core::summary;") {
+		t.Fatalf("expected underscored crate import in main.rs, got:\n%s", cliMain)
+	}
+	combined := string(cargoToml) + "\n" + string(cargoLock)
+	for _, forbidden := range []string{"iced", "gpui", "tokio", "rusqlite", "winit", "wgpu"} {
+		if strings.Contains(combined, forbidden) {
+			t.Fatalf("headless starter must not force %q", forbidden)
+		}
+	}
+}
+
+func TestRustChecksIncludeLockedAndHeadlessTree(t *testing.T) {
+	v1 := script("rust-desktop", 1, false)
+	for _, want := range []string{"cargo test --workspace --locked", "cargo build --workspace --locked"} {
+		if !strings.Contains(v1, want) {
+			t.Fatalf("v1 missing %q:\n%s", want, v1)
+		}
+	}
+	v2 := script("rust-desktop", 2, false)
+	for _, want := range []string{
+		"cargo fmt --all -- --check",
+		"cargo clippy --workspace --all-targets --locked -- -D warnings",
+		"cargo tree --locked --no-default-features -e features",
+		"cargo test --workspace --locked",
+		"cargo build --workspace --locked",
+	} {
+		if !strings.Contains(v2, want) {
+			t.Fatalf("v2 missing %q:\n%s", want, v2)
+		}
+	}
+}
+
+func TestRustMixedPythonAdoption(t *testing.T) {
+	t.Chdir(t.TempDir())
+	existing := map[string]string{
+		"pyproject.toml": "[project]\nname = \"hybrid-app\"\nversion = \"0.1.0\"\n",
+		"app.py":         "def greet() -> str:\n    return 'hello'\n",
+		"Cargo.toml":     "[package]\nname = \"hybrid-speech\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+		"Cargo.lock":     "version = 4\n\n[[package]]\nname = \"hybrid-speech\"\nversion = \"0.1.0\"\n",
+		"Taskfile.yml": `version: '3'
+tasks:
+  py-lint:
+    cmds: ['ruff check .']
+  py-test:
+    cmds: ['pytest -q']
+  rust-test:
+    cmds: ['cargo test --locked']
+`,
+	}
+	for path, data := range existing {
+		put(t, path, data)
+	}
+
+	if !strings.Contains(run(t, true, "doctor"), "Report only") {
+		t.Fatal("expected report-only before adoption")
+	}
+	absent(t, rule)
+
+	run(t, true, "adopt checks --profile rust-desktop")
+	patch := run(t, true, "upgrade plan --patch")
+	if !strings.Contains(patch, "--- a/.appkit-check") || !strings.Contains(patch, "+++ b/.appkit-check") {
+		t.Fatalf("unexpected patch:\n%s", patch)
+	}
+	for path := range existing {
+		if strings.Contains(patch, path) {
+			t.Fatalf("patch must only touch %s, found %s in:\n%s", rule, path, patch)
+		}
+	}
+
+	plan := run(t, true, "upgrade plan")
+	applyCmd := strings.Split(strings.Split(plan, "appkit ")[1], "\n")[0]
+	run(t, true, applyCmd)
+	if repeat := run(t, true, "upgrade plan --patch"); repeat != "" {
+		t.Fatalf("expected empty repeat patch, got:\n%s", repeat)
+	}
+
+	report := run(t, true, "doctor")
+	confirmCmd := strings.Split(strings.Split(report, "appkit ")[1], "\n")[0]
+	run(t, true, confirmCmd)
+	if !strings.Contains(run(t, true, "doctor"), "Current, verification recorded") {
+		t.Fatal("expected confirmed state")
+	}
+
+	// Verify local edit to .appkit-check is refused.
+	current := script("rust-desktop", 2, false)
+	put(t, rule, current+"echo custom\n")
+	run(t, false, "doctor")
+	run(t, false, "upgrade plan")
+
+	// Verify all non-.appkit-check project files (Rust manifests + Python files + Taskfile) stayed untouched.
+	for path, want := range existing {
+		check(t, path, want)
 	}
 }
