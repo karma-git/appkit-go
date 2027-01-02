@@ -1,5 +1,5 @@
-# Check the workspace's default members or one explicit headless package.
 set -eu
+# Check the workspace's default members or one explicit headless package.
 action=${1:-all}
 set -- --locked --no-default-features
 if [ -n "${APPKIT_HEADLESS_PACKAGE:-}" ]; then
@@ -11,7 +11,9 @@ tree=$(cargo tree "$@" -e features --prefix none --format '{p}')
 printf '%s\n' "$tree" | awk '
   $2 ~ /^v[0-9]/ {
     packages++
-    if ($1 ~ /^(iced|gpui|winit|wgpu|egui|eframe|tao|wry|tauri|dioxus-desktop|slint|i-slint|gtk[34]?|gdk[34]?|gdk-pixbuf|qt[56]?|x11|x11rb|xkbcommon|wayland-client|wayland-backend|smithay-client-toolkit|glutin)([-_]|$)/) {
+    if ($1 ~ /^(iced|gpui|egui|eframe|slint|rfd|muda|tao|wry|tauri|dioxus-desktop)(_|$)/ ||
+        $1 ~ /^(gtk[34]?|gdk[34]?|gdk-pixbuf|qt[56]?|dark-light|i-slint|webview2-com)([-_]|$)/ ||
+        $1 ~ /^(winit|wgpu|x11|x11rb|xkbcommon|wayland|smithay-client-toolkit|glutin)([-_]|$)/) {
       print "unexpected GUI dependency in headless build:", $1
       bad = 1
     }

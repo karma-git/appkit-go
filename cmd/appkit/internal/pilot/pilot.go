@@ -41,7 +41,7 @@ func script(name string, version int, pending bool) string {
 	}
 	// Versions 1 and 2 are the exact offline rules shipped before the Rust pilot.
 	if name == "rust-desktop" && version == 3 {
-		return s + rustChecks
+		return s + strings.TrimPrefix(rustChecks, "set -eu\n")
 	}
 	if version == 2 {
 		s += p.lint + "\n"
@@ -204,7 +204,7 @@ func inspect(out io.Writer, patch bool, action, token string) error {
 		for v := 1; v <= latest(name); v++ {
 			expected := script(name, v, v > 1 && strings.Contains(old, "# Manual verification pending\n"))
 			header, _, _ := strings.Cut(expected, "\n")
-			if strings.HasPrefix(old, header+"\n") {
+			if strings.Contains("\n"+old+"\n", "\n"+header+"\n") {
 				var changes strings.Builder
 				if err := diff(&changes, expected, old); err != nil {
 					return err
@@ -224,6 +224,7 @@ func diff(out io.Writer, old, next string) error {
 		}
 		return body
 	}
-	_, err := fmt.Fprintf(out, "--- a/%s\n+++ b/%s\n@@ -1,%d +1,%d @@\n%s%s", rule, rule, strings.Count(strings.TrimSuffix(old, "\n"), "\n")+1, strings.Count(strings.TrimSuffix(next, "\n"), "\n")+1, lines(old, "-"), lines(next, "+"))
+	count := func(s string) int { return strings.Count(strings.TrimSuffix(s, "\n"), "\n") + 1 }
+	_, err := fmt.Fprintf(out, "--- a/%s\n+++ b/%s\n@@ -1,%d +1,%d @@\n%s%s", rule, rule, count(old), count(next), lines(old, "-"), lines(next, "+"))
 	return err
 }

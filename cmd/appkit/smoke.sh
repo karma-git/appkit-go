@@ -101,3 +101,9 @@ cargo generate-lockfile --offline
 if task build > ../leak 2>&1; then exit 1; fi
 grep -F 'unexpected GUI dependency in headless build: iced_widget' ../leak
 APPKIT_HEADLESS_PACKAGE=sample-core task build
+
+# A tree command that exits successfully without packages is also a failure.
+printf '#!/bin/sh\nexit 0\n' > "$tmp/cargo"
+chmod +x "$tmp/cargo"
+if sh hack/check-rust.sh build > ../empty 2>&1; then exit 1; fi
+grep -F 'empty or unrecognized Cargo dependency tree' ../empty
