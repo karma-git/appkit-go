@@ -11,13 +11,25 @@ for profile in go-service rust-desktop; do
   appkit new "$profile" --profile "$profile"
   (
     cd "$profile"
+    latest=v2
+    if [[ $profile == rust-desktop ]]; then
+      latest=v3
+      task lint
+      task test
+      task build
+      export CARGO_TARGET_DIR="$tmp/clean"
+    fi
     git init -q
     task lint
     task test
     task build
     if [[ $profile == rust-desktop ]]; then
       git check-ignore -q "target/debug/${profile}-cli"
-      cargo run --locked --offline | grep -Fq "${profile}-cli: ready"
+      cargo tree --locked --offline --no-default-features -e features --prefix none > ../tree
+      grep -F "${profile}-core v" ../tree
+      if grep -E '(tokio|sqlite|iced|gpui|wgpu|winit)' ../tree; then exit 1; fi
+      test "$(env -i "$CARGO_TARGET_DIR/debug/${profile}-cli")" = "${profile}-cli: ready"
+      cargo run --locked --offline --no-default-features | grep -F "${profile}-cli: ready"
       echo '// Local core note' >> "crates/${profile}-core/src/lib.rs"
       cp "crates/${profile}-core/src/lib.rs" ../original.rs
       cp Cargo.toml ../original-cargo.toml
@@ -35,7 +47,8 @@ for profile in go-service rust-desktop; do
     appkit upgrade apply "$token"
     git apply --reverse --check ../review.patch
     sh .appkit-check
-    test -z "$(appkit upgrade plan --patch)"
+    appkit upgrade plan --patch > ../repeat.patch
+    test ! -s ../repeat.patch
     cmp Taskfile.yml ../original.yml
     if [[ $profile == rust-desktop ]]; then
       cmp "crates/${profile}-core/src/lib.rs" ../original.rs
@@ -44,19 +57,47 @@ for profile in go-service rust-desktop; do
       cmp .pre-commit-config.yaml ../original-pre-commit.yaml
     fi
     git apply --reverse ../review.patch
-    appkit doctor | grep -Fq 'v1 -> v2'
+    appkit doctor | grep -F "v1 -> $latest"
     appkit upgrade apply "$token"
+    sh .appkit-check
     confirm=$(appkit doctor | awk '/appkit confirm checks/ {print $NF}')
     appkit confirm checks "$confirm"
     appkit doctor | grep -Fq 'Current, verification recorded'
+    appkit upgrade plan --patch > ../repeat.patch
+    test ! -s ../repeat.patch
     echo '# local edit' >> .appkit-check
-    if appkit upgrade plan >/dev/null 2>&1; then
+    if appkit upgrade plan > ../conflict 2>&1; then
       echo "expected local edit refusal" >&2
       exit 1
     fi
+    grep -F '+# local edit' ../conflict
   )
 done
 for slug in auxiliary console com0 com10 lpt0 lpt10; do
   appkit new "$slug" --profile go-service
   (cd "$slug" && git init -q && go build ./...)
 done
+
+# A separate GUI member can build. Linking its transitive dependency into
+# the selected CLI must fail even though all sources are valid Rust.
+appkit new sample --profile rust-desktop
+cd sample
+sed -i '/^members =/i default-members = ["crates/sample-cli", "crates/sample-core"]' Cargo.toml
+sed -i '/^members =/a\  "crates/gui", "crates/widget",' Cargo.toml
+for crate in gui widget; do
+  mkdir -p "crates/$crate/src"
+  touch "crates/$crate/src/lib.rs"
+  printf '[package]\nname = "%s"\nversion = "0.1.0"\nedition = "2024"\n' "$crate" > "crates/$crate/Cargo.toml"
+done
+sed -i 's/"widget"/"iced_widget"/' crates/widget/Cargo.toml
+printf '\n[dependencies]\niced_widget = { path = "../widget" }\n' >> crates/gui/Cargo.toml
+cargo generate-lockfile --offline
+cargo build --locked -p gui
+task build
+printf 'gui = { path = "../gui" }\n' >> crates/sample-cli/Cargo.toml
+if task build > ../stale 2>&1; then exit 1; fi
+grep -F -- '--locked' ../stale
+cargo generate-lockfile --offline
+if task build > ../leak 2>&1; then exit 1; fi
+grep -F 'unexpected GUI dependency in headless build: iced_widget' ../leak
+APPKIT_HEADLESS_PACKAGE=sample-core task build

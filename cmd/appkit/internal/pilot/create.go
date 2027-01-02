@@ -11,14 +11,14 @@ import (
 
 var validName = regexp.MustCompile("^[a-z][a-z0-9-]{0,62}$")
 
-// Go rejects these module path elements on every host.
-var reservedGoName = regexp.MustCompile(`^(aux|con|prn|nul|com[1-9]|lpt[1-9])$`)
+// Windows device names are also invalid Go module path elements.
+var reservedDeviceName = regexp.MustCompile(`^(aux|con|prn|nul|com[1-9]|lpt[1-9])$`)
 
 func create(dir, name string) error {
-	if name == "go-service" && reservedGoName.MatchString(dir) {
+	if name == "go-service" && reservedDeviceName.MatchString(dir) {
 		return fmt.Errorf("reserved Go module path element %q", dir)
 	}
-	if !validName.MatchString(dir) {
+	if !validName.MatchString(dir) || name == "rust-desktop" && (reservedDeviceName.MatchString(dir) || strings.HasSuffix(dir, "-") || strings.Contains(dir, "--")) {
 		return fmt.Errorf("expected a lowercase project slug")
 	}
 	if err := os.Mkdir(dir, 0755); err != nil {
@@ -54,43 +54,33 @@ func starter(dir, name string) map[string]string {
 		cliCrate := dir + "-cli"
 		coreIdent := strings.ReplaceAll(coreCrate, "-", "_")
 
-		files["Taskfile.yml"] = `version: '3'
-
-tasks:
-  lint:
-    desc: Run Rust formatting and Clippy lint checks via pre-commit
+		files["hack/check-rust.sh"] = rustChecks
+		files["Taskfile.yml"] = "version: '3'\n\ntasks:\n"
+		files[".pre-commit-config.yaml"] = "minimum_pre_commit_version: '4.0.0'\nrepos:\n  - repo: local\n    hooks:\n"
+		for _, hook := range []struct{ id, desc, stages string }{
+			{"lint", "Check format and Clippy", "pre-commit, manual"},
+			{"test", "Run Rust tests", "pre-push, manual"},
+			{"build", "Build headless binaries", "manual"},
+		} {
+			files["Taskfile.yml"] += fmt.Sprintf(`  %s:
+    desc: %s
     cmds:
-      - pre-commit run lint --all-files
-  test:
-    desc: Run Rust workspace tests via pre-commit
-    cmds:
-      - pre-commit run test --hook-stage manual --all-files
-  build:
-    desc: Build Rust workspace binaries with locked dependencies
-    cmds:
-      - cargo build --workspace --locked
-`
-		files[".pre-commit-config.yaml"] = `minimum_pre_commit_version: '4.0.0'
-
-repos:
-  - repo: local
-    hooks:
-      - id: lint
-        name: Rust format and Clippy
-        entry: sh -eu -c 'cargo fmt --all -- --check && cargo clippy --workspace --all-targets --locked -- -D warnings'
+      - |
+        if [ -e .git ]; then
+          pre-commit run %[1]s --hook-stage manual --all-files
+        else
+          sh hack/check-rust.sh %[1]s
+        fi
+`, hook.id, hook.desc)
+			files[".pre-commit-config.yaml"] += fmt.Sprintf(`      - id: %s
+        name: %s
+        entry: sh hack/check-rust.sh %[1]s
         language: system
         pass_filenames: false
         always_run: true
-        stages: [pre-commit, manual]
-
-      - id: test
-        name: Rust workspace tests
-        entry: cargo test --workspace --locked
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push, manual]
-`
+        stages: [%[3]s]
+`, hook.id, hook.desc, hook.stages)
+		}
 		files[".gitignore"] = "/target/\n"
 		files["rust-toolchain.toml"] = `[toolchain]
 channel = "1.97.0"
@@ -127,6 +117,7 @@ version = "0.1.0"
 name = %q
 version.workspace = true
 edition.workspace = true
+publish = false
 `, coreCrate)
 		files[filepath.Join("crates", coreCrate, "src", "lib.rs")] = `pub fn summary(project: &str) -> String {
     format!("{project}: ready")
@@ -146,6 +137,7 @@ mod tests {
 name = %q
 version.workspace = true
 edition.workspace = true
+publish = false
 
 [dependencies]
 %s = { path = "../%s" }

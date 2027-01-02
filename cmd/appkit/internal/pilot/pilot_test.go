@@ -73,7 +73,7 @@ func TestLifecycle(t *testing.T) {
 	run(t, false, apply)
 	put(t, rule, old)
 	run(t, true, apply)
-	check(t, rule, script("rust-desktop", 2, true))
+	check(t, rule, script("rust-desktop", 3, true))
 	check(t, "crates/desktop-core/src/lib.rs", "// custom core")
 	check(t, "Taskfile.yml", "version: '3'\ntasks:\n  custom: go test ./...\n")
 	if run(t, true, "upgrade plan --patch") != "" {
@@ -84,7 +84,7 @@ func TestLifecycle(t *testing.T) {
 		t.Fatal(report)
 	}
 	run(t, true, strings.Split(report, "appkit ")[1])
-	check(t, rule, script("rust-desktop", 2, false))
+	check(t, rule, script("rust-desktop", 3, false))
 	put(t, rule, strings.Replace(old, "v1", "v99", 1))
 	run(t, false, "upgrade plan")
 }
@@ -296,24 +296,40 @@ func TestRustWorkspaceScaffold(t *testing.T) {
 	}
 }
 
-func TestRustChecksIncludeLockedAndHeadlessTree(t *testing.T) {
-	v1 := script("rust-desktop", 1, false)
-	for _, want := range []string{"cargo test --workspace --locked", "cargo build --workspace --locked"} {
-		if !strings.Contains(v1, want) {
-			t.Fatalf("v1 missing %q:\n%s", want, v1)
-		}
+func TestRustNames(t *testing.T) {
+	t.Chdir(t.TempDir())
+	for _, name := range []string{"0bad", "bad-", "a--b", "aux", "com1", "a.b", "a_b", strings.Repeat("x", 64)} {
+		run(t, false, "new "+name+" --profile rust-desktop")
+		absent(t, name)
 	}
-	v2 := script("rust-desktop", 2, false)
-	for _, want := range []string{
-		"cargo fmt --all -- --check",
-		"cargo clippy --workspace --all-targets --locked -- -D warnings",
-		"cargo tree --locked --no-default-features -e features",
-		"cargo test --workspace --locked",
-		"cargo build --workspace --locked",
-	} {
-		if !strings.Contains(v2, want) {
-			t.Fatalf("v2 missing %q:\n%s", want, v2)
+}
+
+// Captured from the CLI built at 7a5ff58, including both verification states.
+func TestRustLegacyChecks(t *testing.T) {
+	for _, version := range []string{"v1", "v2-pending", "v2"} {
+		old, err := os.ReadFile("testdata/rust-" + version + ".sh")
+		if err != nil {
+			t.Fatal(err)
 		}
+		t.Run(version, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			put(t, rule, string(old))
+			plan := run(t, true, "upgrade plan")
+			if !strings.Contains(plan, version[:2]+" -> v3") {
+				t.Fatal(plan)
+			}
+			apply := strings.Split(strings.Split(plan, "appkit ")[1], "\n")[0]
+			run(t, true, apply)
+			check(t, rule, script("rust-desktop", 3, true))
+			run(t, false, apply)
+			put(t, rule, string(old)+"# edited")
+			var out bytes.Buffer
+			err := Run(strings.Fields(apply), &out)
+			if err == nil || !strings.Contains(err.Error(), "+# edited") || !strings.Contains(err.Error(), "--- a/.appkit-check") {
+				t.Fatalf("want conflict diff, got %v", err)
+			}
+			check(t, rule, string(old)+"# edited")
+		})
 	}
 }
 
@@ -369,7 +385,7 @@ tasks:
 	}
 
 	// Verify local edit to .appkit-check is refused.
-	current := script("rust-desktop", 2, false)
+	current := script("rust-desktop", 3, false)
 	put(t, rule, current+"echo custom\n")
 	run(t, false, "doctor")
 	run(t, false, "upgrade plan")
