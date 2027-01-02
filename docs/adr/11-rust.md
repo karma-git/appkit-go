@@ -30,7 +30,13 @@ Develop AppKit Rust incrementally inside AppKit. Every Rust repository can adopt
 
 - **Dependency direction.** CLI, GUI, MCP, and server adapters depend on the product core. The product core may depend on an independent AppKit crate, never the reverse. Synchronous headless utilities must build and run without Tokio, SQLite, or GUI crates (`iced`, GPUI, `winit`, `wgpu`).
 - **Placement.** Keep the CLI and `rust-desktop` profile in `karma-git/appkit-go` during the pilot. Host shared Rust conformance crates in an independent Cargo workspace under `sdk/rust/` so the root Go module (`github.com/karma-git/appkit-go`), Go dependency graph, and module tags remain untouched. Shared reusable CI stays in its existing infrastructure. Publishing crates to `crates.io` requires a separate decision.
-- **Ownership and upgrades.** Follow [AppKit-09](09-monorepo.md). `appkit doctor` and `appkit upgrade plan` inspect without mutating files or executing project commands. Explicit `appkit adopt checks --profile rust-desktop` manages only `.appkit-check`. Local edits to `.appkit-check` block upgrades and print a conflict error. `Cargo.toml`, `Cargo.lock`, shared `Taskfile.yml`, other-language tasks, and product source code remain owned by the application.
+- **Ownership and upgrades.** Follow [AppKit-09](09-monorepo.md). `appkit doctor` and `appkit upgrade plan` inspect without mutating files or executing project commands. Explicit `appkit adopt checks --profile rust-desktop` manages only `.appkit-check`. Local edits to `.appkit-check` block upgrades. Only `appkit doctor --diff` prints the local changes for private inspection. `Cargo.toml`, `Cargo.lock`, shared `Taskfile.yml`, other-language tasks, and product source code remain owned by the application.
+
+Rust checks v4 and the starter reject known GUI package families in the
+selected feature tree before compilation, including renamed and transitive
+dependencies. Each selected package must emit a binary or library artifact
+even when Cargo reports success. The check uses the Python 3 standard
+library to read Cargo JSON. The generated product still needs only Rust.
 
 ### File replacement pilot
 
@@ -66,6 +72,11 @@ for the matching pair. B requires private replacements and can use
 `tempfile` directly with its own sync and error handling. It did not receive
 the prototype. No consumer has been migrated.
 
+The prototype targets ordinary files in trusted directories. It replaces
+a symlink entry without following the link. It rejects observed directories
+and special files such as FIFOs before rename. Callers must rule out a
+concurrent change of file type between inspection and publication.
+
 Keep import without overwrite, data formats, access policy selection,
 locks, conflict resolution and UI in applications. Recheck each consumer
 before a release, including legacy data, stdout JSON or NDJSON and exit
@@ -92,7 +103,8 @@ Design precedents include Parity Common ([PR #301](https://github.com/paritytech
 ## Verification
 
 - [The CLI smoke test](../../cmd/appkit/smoke.sh) exercises both new starters,
-  checks-only upgrades, rollback and deliberate dependency failures.
+  checks-only upgrades and rollback. Its [offline Rust fixtures](../../cmd/appkit/rust-smoke.sh)
+  cover renamed GUI dependencies, disabled targets and cold and cached builds.
 - A mixed Python and Rust copy passed checks-only adoption, confirmation,
   repeat planning, edit refusal and byte comparison after rollback.
 - [Workspace checks](../../sdk/rust/README.md) run independently of the

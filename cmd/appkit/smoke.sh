@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Run from the repository root with Go, Task, pre-commit, Git and Rust (including Clippy and rustfmt).
+# Run from the repository root with Go, Task, pre-commit, Python 3, Git and Rust (including Clippy and rustfmt).
 set -euo pipefail
 tmp=$(mktemp -d)
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 trap 'rm -rf "$tmp"' EXIT
 go build -o "$tmp/appkit" ./cmd/appkit
+bash cmd/appkit/rust-smoke.sh "$tmp/appkit"
 cd "$tmp"
 export PATH="$tmp:$PATH" GOWORK=off GOPROXY=off CARGO_NET_OFFLINE=true
 for profile in go-service rust-desktop; do
@@ -13,7 +14,7 @@ for profile in go-service rust-desktop; do
     cd "$profile"
     latest=v2
     if [[ $profile == rust-desktop ]]; then
-      latest=v3
+      latest=v4
       task lint
       task test
       task build
@@ -80,33 +81,3 @@ for slug in auxiliary console com0 com10 lpt0 lpt10; do
   appkit new "$slug" --profile go-service
   (cd "$slug" && git init -q && go build ./...)
 done
-
-# A separate GUI member can build. Linking its transitive dependency into
-# the selected CLI must fail even though all sources are valid Rust.
-appkit new sample --profile rust-desktop
-cd sample
-sed -i '/^members =/i default-members = ["crates/sample-cli", "crates/sample-core"]' Cargo.toml
-sed -i '/^members =/a\  "crates/gui", "crates/widget",' Cargo.toml
-for crate in gui widget; do
-  mkdir -p "crates/$crate/src"
-  touch "crates/$crate/src/lib.rs"
-  printf '[package]\nname = "%s"\nversion = "0.1.0"\nedition = "2024"\n' "$crate" > "crates/$crate/Cargo.toml"
-done
-sed -i 's/"widget"/"iced_widget"/' crates/widget/Cargo.toml
-printf '\n[dependencies]\niced_widget = { path = "../widget" }\n' >> crates/gui/Cargo.toml
-cargo generate-lockfile --offline
-cargo build --locked -p gui
-task build
-printf 'gui = { path = "../gui" }\n' >> crates/sample-cli/Cargo.toml
-if task build > ../stale 2>&1; then exit 1; fi
-grep -F -- '--locked' ../stale
-cargo generate-lockfile --offline
-if task build > ../leak 2>&1; then exit 1; fi
-grep -F 'unexpected GUI dependency in headless build: iced_widget' ../leak
-APPKIT_HEADLESS_PACKAGE=sample-core task build
-
-# A tree command that exits successfully without packages is also a failure.
-printf '#!/bin/sh\nexit 0\n' > "$tmp/cargo"
-chmod +x "$tmp/cargo"
-if sh hack/check-rust.sh build > ../empty 2>&1; then exit 1; fi
-grep -F 'empty or unrecognized Cargo dependency tree' ../empty

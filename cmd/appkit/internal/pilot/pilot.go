@@ -19,16 +19,19 @@ type profile struct {
 
 var profiles = map[string]profile{
 	"go-service":   {"go1.26.0", "1", "tested", "go test ./...", "go vet ./...", "go build ./..."},
-	"rust-desktop": {"cargo+rustc1.97.0", "2", "tested headless", "cargo test --offline", "cargo clippy --offline --all-targets -- -D warnings", "cargo build --offline"},
+	"rust-desktop": {"cargo+rustc1.97.0+python3", "2", "tested headless", "cargo test --offline", "cargo clippy --offline --all-targets -- -D warnings", "cargo build --offline"},
 	"expo":         {"unverified", "external", "experimental copy only", "npm run web\nnpm test", "npm run lint", "npm run web"},
 }
 
 //go:embed rust.sh
 var rustChecks string
 
+//go:embed rust-v3.sh
+var rustV3 string
+
 func latest(name string) int {
 	if name == "rust-desktop" {
-		return 3
+		return 4
 	}
 	return 2
 }
@@ -40,8 +43,12 @@ func script(name string, version int, pending bool) string {
 		s += "# Manual verification pending\n"
 	}
 	// Versions 1 and 2 are the exact offline rules shipped before the Rust pilot.
-	if name == "rust-desktop" && version == 3 {
-		return s + strings.TrimPrefix(rustChecks, "set -eu\n")
+	if name == "rust-desktop" && version >= 3 {
+		checks := rustChecks
+		if version == 3 {
+			checks = rustV3
+		}
+		return s + strings.TrimPrefix(checks, "set -eu\n")
 	}
 	if version == 2 {
 		s += p.lint + "\n"

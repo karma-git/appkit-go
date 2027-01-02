@@ -28,20 +28,21 @@ forcing `iced`, GPUI, Tokio or SQLite. Add a GUI separately. Neither starter
 requires a service, SDK, chart or Node. Task is optional, see Taskfile.yml and
 `.pre-commit-config.yaml` for direct commands. Run `bash cmd/appkit/smoke.sh`
 from the checkout to exercise both offline in temporary repositories with Git,
-Task, pre-commit, Clippy and rustfmt. See [AppKit Rust pilot guide](rust.md)
+Task, pre-commit, Python 3, Clippy and rustfmt. See [AppKit Rust pilot guide](rust.md)
 for the shared `sdk/rust/` conformance workspace and crate comparison.
 
 ## Compatibility
 
 CLI pilot 1 upgrades Go and Expo checks from v1 to v2. Rust checks upgrade
-from v1 or either v2 verification state to v3. A fresh confirmation is
-required. These versions describe the tested baseline. The CLI does not
-inspect installed tools or upgrade templates in existing applications.
+from v1 and both pending and confirmed v2 and v3 scripts to v4. Each
+upgrade requires fresh confirmation. These versions describe the tested
+baseline. The CLI does not inspect installed tools or upgrade templates
+in existing applications.
 
 | Profile | Tooling (Task 3.54.0) | Template | SDK | Chart | Evidence |
 | --- | --- | --- | --- | --- | --- |
 | go-service | Go 1.26.0 | 1 | none | none | Linux amd64 |
-| rust-desktop | Rust and Cargo 1.97.0 | 2 | none | none | Linux amd64 headless |
+| rust-desktop | Rust and Cargo 1.97.0, Python 3 | 2 | none | none | Linux amd64 headless |
 | expo | unverified | external | none | none | experimental copy only |
 
 Other combinations are unverified. No cross-profile tracking or historical
@@ -68,10 +69,11 @@ sh .appkit-check
 Only adopt the standalone checks rule if the commands suit the project.
 Its entire .appkit-check script is reserved. The CLI never edits Taskfile.yml,
 screens, package manifests or other fields. Adoption creates v1 (tests).
-The plan adds lint before tests. Rust v3 also checks the selected headless
-dependency tree and performs a locked build. See the [Rust guide](rust.md)
-for package selection and offline prerequisites. Apply validates a digest of both script
-versions and checks the source again before atomic replacement. Use a trusted,
+The plan adds lint before tests. Rust v4 checks the selected headless dependency
+tree and requires a locked build with a binary or library per selected
+package. See the [Rust guide](rust.md) for package selection and offline
+prerequisites. Apply validates a digest of both script versions and checks
+the source again before atomic replacement. Use a trusted,
 quiescent local checkout with regular files, hard-link and rename support.
 Keep the managed script and template files free of hard-linked aliases.
 Unix builds reject multiple links. Other platforms require manual verification

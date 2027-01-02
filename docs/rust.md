@@ -7,9 +7,10 @@ separately. Neither suite needs access to a consumer repository.
 
 ## Start a headless CLI
 
-Install Task, Git, pre-commit 4 or later and Rust 1.97.0 with Clippy and
-rustfmt before going offline. Build the AppKit CLI as in the profile guide.
-Run the following in a fresh directory outside any existing repository.
+Install Task, Git, Python 3, pre-commit 4 or later and Rust 1.97.0 with
+Clippy and rustfmt before going offline. Build the AppKit CLI as in the
+profile guide. Run the following in a fresh directory outside any existing
+repository.
 
 ```sh
 export CARGO_NET_OFFLINE=true
@@ -37,29 +38,50 @@ variable for `sh .appkit-check`. The tree, Clippy, tests and build select
 the same packages with `--locked --no-default-features`. Formatting covers
 the workspace. Build and inspect GUI features separately to avoid feature
 unification. The [guard](../cmd/appkit/internal/pilot/rust.sh) checks known
-GUI package families at any depth. It cannot identify every native library
-or detect a display requirement hidden in application code.
+GUI package families at any depth before compilation. It checks Cargo
+package names even when a dependency is renamed. Only the matching
+`<name>-core` and `<name>-cli` pair in their starter paths is exempt,
+so a project called `wayland` can still build. The guard cannot identify
+every native library or detect a display requirement in application code.
+
+The script uses Python 3's standard library to read Cargo metadata and
+compiler messages. There is no Python dependency in the application.
+Lint and test run `cargo check` first. Build and the full managed check
+use `cargo build`. Each selected package must emit a normal binary or
+library artifact with its own package ID. Cached artifacts reported by
+Cargo count. Tests, build scripts and old files on disk do not. A binary
+gated by a disabled feature alone triggers `no enabled headless target`.
 
 Run `bash cmd/appkit/smoke.sh` from AppKit for a clean build, execution with
 an empty environment, a separate GUI member, a deliberately introduced
-transitive GUI dependency and stale or empty dependency reports.
+transitive GUI dependency and stale or empty dependency reports. The
+[offline fixtures](../cmd/appkit/rust-smoke.sh) also exercise an aliased
+`gpui-pre`, other GUI names, disabled targets and failed Cargo commands.
+
+We also reproduced the published dependency case in a disposable starter.
+Add `gpui = { package = "gpui-pre", version = "=0.3.16", default-features = false }`
+to the CLI dependencies, call `gpui::px(10.0)` in `main` and regenerate
+the lockfile with the required crates cached. Rust 1.100.0 built and ran
+the CLI under v3. With v4, all three tasks and `sh .appkit-check` rejected
+`gpui-pre` before compilation on Rust 1.97.0 and 1.100.0.
 
 ## Adopt checks only
 
 Run [the review sequence](profiles.md#review-and-rollback) in the Cargo
-workspace. Adoption creates the original v1 offline test rule. Both v1 and
-v2 (offline Clippy and tests, pending or confirmed) upgrade to v3. It adds
-formatting, a dependency check and a locked headless build. Review the
-selected packages before confirming. The product supplies its own lockfile
-and controls network access. Set `CARGO_NET_OFFLINE=true` with a warm cache.
+workspace. Adoption creates the original v1 offline test rule. Exact v1,
+v2 and v3 scripts upgrade directly to v4, including pending and confirmed
+states for v2 and v3. Review the selected packages before confirming.
+The product supplies its own lockfile and controls network access. Set
+`CARGO_NET_OFFLINE=true` with a warm cache.
 
 In a disposable mixed-language copy we ran doctor first, adopted checks,
 inspected the patch and checked it with `git apply --check`. It touched only
 `.appkit-check`. An external temporary Taskfile called `sh .appkit-check`
 without editing project tasks. All 117 Rust tests passed. After confirmation,
-the repeat patch was empty. An appended line blocked planning and appeared
-in the conflict diff. Restoring v1 and removing the adopted file returned the
-whole tree to its original bytes, including both Cargo files, Python code,
+the repeat patch was empty. An appended line blocked planning without appearing
+in the error. Only `appkit doctor --diff` printed the private diff.
+Restoring v1 and removing the adopted file returned the whole tree to its
+original bytes, including both Cargo files, Python code,
 task definitions and sources. A starter created by the CLI at `7a5ff58`
 also upgraded from v2 with local screen edits intact and reversed cleanly.
 
@@ -132,8 +154,11 @@ error. See [the comparison table](adr/11-rust.md#file-replacement-pilot).
   bits. That pre-check cannot prevent a concurrent directory substitution.
 - The [prototype](../sdk/rust/crates/appkit-fs/src/lib.rs) instead adds
   empty-parent handling, a `.tmp` suffix, regular-file-only access copying,
-  file sync and error conversion to `tempfile`. It leaves symlink referents
-  untouched. File sync alone cannot establish power-loss durability.
+  file sync and error conversion to `tempfile`. It replaces a symlink entry
+  without touching the referent and rejects observed directories and
+  special files, including FIFOs. Use a trusted directory and prevent
+  changes of destination type during replacement. File sync alone cannot
+  establish power-loss durability.
 
 In fresh copies of A and Lumo we added the local `appkit-fs` dependency and
 replaced just the callback writer body with `appkit_fs::replace(path, write)`.

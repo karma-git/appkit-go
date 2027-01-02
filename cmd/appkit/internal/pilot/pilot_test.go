@@ -2,6 +2,8 @@ package pilot
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -73,7 +75,7 @@ func TestLifecycle(t *testing.T) {
 	run(t, false, apply)
 	put(t, rule, old)
 	run(t, true, apply)
-	check(t, rule, script("rust-desktop", 3, true))
+	check(t, rule, script("rust-desktop", 4, true))
 	check(t, "crates/desktop-core/src/lib.rs", "// custom core")
 	check(t, "Taskfile.yml", "version: '3'\ntasks:\n  custom: go test ./...\n")
 	if run(t, true, "upgrade plan --patch") != "" {
@@ -84,7 +86,7 @@ func TestLifecycle(t *testing.T) {
 		t.Fatal(report)
 	}
 	run(t, true, strings.Split(report, "appkit ")[1])
-	check(t, rule, script("rust-desktop", 3, false))
+	check(t, rule, script("rust-desktop", 4, false))
 	put(t, rule, strings.Replace(old, "v1", "v99", 1))
 	run(t, false, "upgrade plan")
 }
@@ -304,34 +306,51 @@ func TestRustNames(t *testing.T) {
 	}
 }
 
-// Captured from the CLI built at 7a5ff58, including both verification states.
 func TestRustLegacyChecks(t *testing.T) {
+	// The two digests pin the output of the CLI at 9e9bed5.
+	for pending, digest := range map[bool]string{
+		false: "d11471eb108b9b9904c71960afd6947cdc06ecd303912a7788b45e556db09fce",
+		true:  "4c7051b5715a85bd2d44e4f3acf152c21e794fa1d62d17b4202c262885c12114",
+	} {
+		old := script("rust-desktop", 3, pending)
+		if fmt.Sprintf("%x", sha256.Sum256([]byte(old))) != digest {
+			t.Fatal("v3 bytes changed")
+		}
+		t.Run(fmt.Sprintf("v3-pending-%t", pending), func(t *testing.T) {
+			testRustUpgrade(t, "v3", old)
+		})
+	}
+	// Fixtures from the CLI built at 7a5ff58.
 	for _, version := range []string{"v1", "v2-pending", "v2"} {
 		old, err := os.ReadFile("testdata/rust-" + version + ".sh")
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Run(version, func(t *testing.T) {
-			t.Chdir(t.TempDir())
-			put(t, rule, string(old))
-			plan := run(t, true, "upgrade plan")
-			if !strings.Contains(plan, version[:2]+" -> v3") {
-				t.Fatal(plan)
-			}
-			apply := strings.Split(strings.Split(plan, "appkit ")[1], "\n")[0]
-			run(t, true, apply)
-			check(t, rule, script("rust-desktop", 3, true))
-			run(t, false, apply)
-			put(t, rule, string(old)+"# edited")
-			run(t, false, apply)
-			check(t, rule, string(old)+"# edited")
+			testRustUpgrade(t, version[:2], string(old))
 		})
 	}
 }
 
+func testRustUpgrade(t *testing.T, version, old string) {
+	t.Chdir(t.TempDir())
+	put(t, rule, old)
+	plan := run(t, true, "upgrade plan")
+	if !strings.Contains(plan, version+" -> v4") {
+		t.Fatal(plan)
+	}
+	apply := strings.Split(strings.Split(plan, "appkit ")[1], "\n")[0]
+	run(t, true, apply)
+	check(t, rule, script("rust-desktop", 4, true))
+	run(t, false, apply)
+	put(t, rule, old+"# edited")
+	run(t, false, apply)
+	check(t, rule, old+"# edited")
+}
+
 func TestRustPrivateConflict(t *testing.T) {
 	t.Chdir(t.TempDir())
-	for _, v := range []int{1, 2, 3} {
+	for _, v := range []int{1, 2, 3, 4} {
 		const edit = "# synthetic-private-value"
 		local := script("rust-desktop", v, false) + edit
 		put(t, rule, local)
@@ -402,7 +421,7 @@ tasks:
 	}
 
 	// Verify local edit to .appkit-check is refused.
-	current := script("rust-desktop", 3, false)
+	current := script("rust-desktop", 4, false)
 	put(t, rule, current+"echo custom\n")
 	run(t, false, "doctor")
 	run(t, false, "upgrade plan")

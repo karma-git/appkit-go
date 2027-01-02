@@ -55,7 +55,7 @@ not parse or manage shared fields. Preserve that command and unrelated fields
 when manually wiring the script into a separate task.
 
 For Go and Expo, an exact v1 script gains lint before tests at v2.
-Rust can upgrade either legacy rule directly to v3. Plan
+Rust can upgrade exact v1, v2 and v3 rules directly to v4. Plan
 prints a digest of the expected and proposed bytes. Apply recomputes it,
 rechecks the source and replaces the file by rename in an idle checkout.
 Unix rejects hard-linked aliases. Elsewhere verify single ownership manually.
