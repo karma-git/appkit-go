@@ -323,13 +323,30 @@ func TestRustLegacyChecks(t *testing.T) {
 			check(t, rule, script("rust-desktop", 3, true))
 			run(t, false, apply)
 			put(t, rule, string(old)+"# edited")
-			var out bytes.Buffer
-			err := Run(strings.Fields(apply), &out)
-			if err == nil || !strings.Contains(err.Error(), "+# edited") || !strings.Contains(err.Error(), "--- a/.appkit-check") {
-				t.Fatalf("want conflict diff, got %v", err)
-			}
+			run(t, false, apply)
 			check(t, rule, string(old)+"# edited")
 		})
+	}
+}
+
+func TestRustPrivateConflict(t *testing.T) {
+	t.Chdir(t.TempDir())
+	for _, v := range []int{1, 2, 3} {
+		const edit = "# synthetic-private-value"
+		local := script("rust-desktop", v, false) + edit
+		put(t, rule, local)
+		for _, cmd := range []string{"doctor", "upgrade plan", "upgrade plan --patch", "upgrade apply stale", "confirm checks stale"} {
+			var out bytes.Buffer
+			err := Run(strings.Fields(cmd), &out)
+			if err == nil || strings.Contains(err.Error()+out.String(), edit) || !strings.Contains(err.Error(), "doctor --diff") {
+				t.Fatalf("v%d %s should refuse without revealing local bytes", v, cmd)
+			}
+		}
+		diff := run(t, false, "doctor --diff")
+		if !strings.Contains(diff, "+"+edit) || !strings.Contains(diff, "--- a/.appkit-check") {
+			t.Fatal("missing explicit local diff")
+		}
+		check(t, rule, local)
 	}
 }
 

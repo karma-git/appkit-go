@@ -77,8 +77,10 @@ Keep the managed script and template files free of hard-linked aliases.
 Unix builds reject multiple links. Other platforms require manual verification
 because replacement would leave aliases pointing to stale content.
 Do not run concurrent writers. A conflict or unsupported version exits 1.
-For a recognized header the error includes a local diff on stderr. Review
-it privately and move custom checks elsewhere before retrying.
+Routine errors omit local script contents. For a recognized header, run
+`appkit doctor --diff` privately to print the local changes to stdout.
+It still exits 1 on conflict. Keep this output out of shared logs and
+move custom checks elsewhere before retrying.
 
 After passing checks, wire the script into your shared tasks manually and
 run the exact `appkit confirm checks TOKEN` from doctor to record verification.

@@ -70,7 +70,10 @@ for profile in go-service rust-desktop; do
       echo "expected local edit refusal" >&2
       exit 1
     fi
-    grep -F '+# local edit' ../conflict
+    grep -F 'doctor --diff' ../conflict
+    if grep -Fq 'local edit' ../conflict; then exit 1; fi
+    if appkit doctor --diff > ../local.diff 2>/dev/null; then exit 1; fi
+    grep -F '+# local edit' ../local.diff
   )
 done
 for slug in auxiliary console com0 com10 lpt0 lpt10; do

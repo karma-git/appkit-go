@@ -11,7 +11,7 @@ import (
 )
 
 const rule = ".appkit-check"
-const usage = "usage: appkit new NAME --profile PROFILE | doctor | adopt checks --profile PROFILE | upgrade plan [--patch] | upgrade apply TOKEN | confirm checks TOKEN"
+const usage = "usage: appkit new NAME --profile PROFILE | doctor [--diff] | adopt checks --profile PROFILE | upgrade plan [--patch] | upgrade apply TOKEN | confirm checks TOKEN"
 
 type profile struct {
 	tools, template, status, test, lint, build string
@@ -66,6 +66,8 @@ func Run(args []string, out io.Writer) error {
 		return fmt.Errorf("%s", usage)
 	}
 	switch strings.Join(args, " ") {
+	case "doctor --diff":
+		return inspect(out, false, "local-diff", "")
 	case "doctor", "upgrade plan", "upgrade plan --patch":
 		return inspect(out, len(args) == 3, "", "")
 	}
@@ -158,6 +160,9 @@ func inspect(out io.Writer, patch bool, action, token string) error {
 				continue
 			}
 		}
+		if action == "local-diff" {
+			return nil
+		}
 		if patch {
 			if version < current {
 				return diff(out, old, next)
@@ -205,11 +210,13 @@ func inspect(out io.Writer, patch bool, action, token string) error {
 			expected := script(name, v, v > 1 && strings.Contains(old, "# Manual verification pending\n"))
 			header, _, _ := strings.Cut(expected, "\n")
 			if strings.Contains("\n"+old+"\n", "\n"+header+"\n") {
-				var changes strings.Builder
-				if err := diff(&changes, expected, old); err != nil {
+				if action != "local-diff" {
+					return fmt.Errorf("conflict: edited checks, run appkit doctor --diff privately to inspect changes")
+				}
+				if err := diff(out, expected, old); err != nil {
 					return err
 				}
-				return fmt.Errorf("conflict: edited checks, reconcile local changes before retrying\n%s", changes.String())
+				return fmt.Errorf("conflict: edited checks, reconcile local changes before retrying")
 			}
 		}
 	}
